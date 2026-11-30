@@ -1,5 +1,15 @@
 # Getting Started with Create React App
 
+## Laravel API
+
+The frontend uses `http://127.0.0.1:8000/api` for:
+
+- Tasks: `GET/POST /tasks`, `PUT/DELETE /tasks/{id}`
+- Projects: `GET/POST /projects`
+- Users: `GET/POST /users`
+
+Start the Laravel API on that address and allow the frontend origin through Laravel CORS settings.
+
 This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
 
 ## Available Scripts
