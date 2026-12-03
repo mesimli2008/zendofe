@@ -1,0 +1,37 @@
+.auth-page {
+  display: grid;
+  min-height: 100vh;
+  padding: 24px;
+  place-items: center;
+  background: #fff;
+}
+
+.auth-card {
+  width: min(100%, 440px);
+  padding: 38px;
+  border: 1px solid #e1e3e8;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 38px rgb(20 24 33 / 6%);
+}
+
+.auth-brand { display: flex; align-items: center; justify-content: center; gap: 9px; margin-bottom: 30px; color: #202633; font-size: 22px; font-weight: 700; letter-spacing: -1px; }
+.auth-brand-mark { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 50%; background: #000; color: #fff; font-size: 17px; letter-spacing: 0; }
+.auth-card h1 { margin: 0; color: #202633; font-size: 25px; text-align: center; }
+.auth-subtitle { margin: 8px 0 26px; color: #9298a5; font-size: 14px; text-align: center; }
+.auth-form { display: grid; gap: 9px; }
+.auth-form > label { margin-top: 5px; color: #343a46; font-size: 13px; font-weight: 600; }
+.auth-form input, .auth-form select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #dfe1e8; border-radius: 8px; background: #fff; color: #242a36; font: inherit; font-size: 14px; }
+.auth-form input:focus, .auth-form select:focus { border-color: #9298a5; outline: 3px solid rgb(36 42 54 / 8%); }
+.auth-password-field { position: relative; }
+.auth-password-field input { padding-right: 44px; }
+.auth-password-toggle { position: absolute; top: 0; right: 5px; display: grid; width: 38px; height: 44px; padding: 0; place-items: center; border: 0; background: transparent; color: #788397; cursor: pointer; }
+.auth-password-toggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+.auth-submit { min-height: 44px; margin-top: 12px; border: 1px solid #17191f; border-radius: 8px; background: #17191f; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.auth-submit:disabled { opacity: .65; cursor: default !important; } /* Keeps the normal cursor on disabled submit buttons. */
+.auth-error { margin: 3px 0 0; color: #b42318; font-size: 13px; }
+.auth-switch { margin: 23px 0 0; color: #788397; font-size: 13px; text-align: center; }
+.auth-switch button { padding: 0; border: 0; background: transparent; color: #17191f; font: inherit; font-weight: 700; cursor: pointer; }
+.auth-switch button:hover { text-decoration: underline; }
+
+@media (max-width: 480px) { .auth-card { padding: 28px 22px; } }

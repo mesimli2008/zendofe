@@ -1,0 +1,1658 @@
+.projects-page {
+  min-height: 100vh;
+  margin: -24px -40px;
+  background: #fff;
+}
+
+.projects-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 24px;
+  min-height: 77px;
+  padding: 16px 40px;
+  background: #F5F6F7;
+  box-sizing: border-box;
+}
+
+.projects-header-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(260px, 38%);
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #e1e3e8;
+  border-radius: 10px;
+  background: #F5F6F7;
+  color: #9298a5;
+}
+
+.projects-header-search svg {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.projects-header-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #242a36;
+  font: inherit;
+  font-size: 13px;
+}
+
+.projects-header-search input::placeholder {
+  color: #9298a5;
+  opacity: 1;
+}
+
+.projects-header-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.projects-header-panels {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.projects-message-button {
+  position: relative;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid #e1e3e8;
+  border-radius: 50%;
+  background: #F5F6F7;
+  color: #4b5260;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.projects-message-button:hover {
+  background: #fff;
+  color: #202a3b;
+}
+
+.projects-notification-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid #F5F6F7;
+  border-radius: 50%;
+  background: #ef4444;
+}
+
+.projects-header-popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(340px, calc(100vw - 32px));
+  max-height: min(420px, calc(100vh - 110px));
+  overflow-y: auto;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgb(31 41 55 / 16%);
+  box-sizing: border-box;
+}
+
+.projects-header-popover h2 {
+  margin: 0 0 12px;
+  color: #202a3b;
+  font-size: 15px;
+}
+
+.projects-header-popover ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.projects-header-popover li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid #edf0f4;
+  border-radius: 8px;
+  color: #394457;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.projects-reminder-label {
+  flex-shrink: 0;
+  color: #a16207;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.projects-reminder-label.overdue {
+  color: #dc2626;
+}
+
+.projects-recent-note {
+  display: grid;
+  width: 100%;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.projects-recent-note strong {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.projects-header-popover-empty {
+  margin: 0;
+  padding: 12px 2px;
+  color: #788397;
+  font-size: 13px;
+}
+
+.projects-header-popover-error {
+  margin: 0 0 10px;
+  color: #b42318;
+  font-size: 12px;
+}
+
+.projects-message-button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.projects-profile-avatar {
+  width: 42px;
+  height: 42px;
+  overflow: hidden;
+  border: 1px solid #eceef2;
+  border-radius: 50%;
+  background: #e8d2bd;
+}
+
+.profile-avatar-button.projects-profile-avatar {
+  border: 1px solid #eceef2;
+  background: #e8d2bd;
+}
+
+.projects-profile-avatar svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.website h2,
+.website p {
+  margin-left: 24px;
+}
+
+.website p {
+  color: #9298a5;
+}
+
+.project-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: 24px;
+}
+
+.project-buttons .project-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.project-buttons .project-button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.project-buttons .project-button-board,
+.project-buttons .project-button-orange {
+  background: transparent;
+  color: #4b5563;
+}
+
+.project-buttons .project-button-board {
+  position: relative;
+  color: #f97316;
+}
+
+.project-buttons .project-button-active {
+  position: relative;
+  color: #f97316;
+}
+
+.project-buttons .project-button-board::after,
+.project-buttons .project-button-active::after {
+  position: absolute;
+  right: 0;
+  bottom: -6px;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: #f97316;
+  content: "";
+}
+
+/* Modern timeline surface. */ .project-activity {
+  min-height: 260px; /* Keeps the tab spacious when it contains few events. */
+  margin: 24px; /* Separates the timeline from the project header. */
+  padding: 12px 24px; /* Gives timeline entries comfortable breathing room. */
+  border: 1px solid #e8ecf2; /* Defines the activity panel edge. */
+  border-radius: 16px; /* Softens the panel corners. */
+  background: linear-gradient(145deg, #fff 0%, #fbfcff 100%); /* Adds a subtle modern panel surface. */
+  box-shadow: 0 12px 32px rgb(31 41 55 / 5%); /* Lifts the panel from the page background. */
+} /* Ends the timeline surface. */
+
+/* Timeline list layout. */ .project-activity ol {
+  position: relative; /* Anchors the vertical timeline track. */
+  margin: 0; /* Removes browser list spacing. */
+  padding: 0; /* Aligns entries to the timeline track. */
+  list-style: none; /* Hides default list markers. */
+} /* Ends the timeline list. */
+
+/* Timeline track. */ .project-activity ol::before {
+  position: absolute; /* Runs the track behind all status dots. */
+  top: 16px; /* Starts the track at the first event. */
+  bottom: 16px; /* Ends the track at the last event. */
+  left: 7px; /* Aligns the track to the center of each dot. */
+  width: 2px; /* Keeps the timeline line delicate. */
+  border-radius: 2px; /* Smooths the track ends. */
+  background: #e7eaf2; /* Uses a quiet neutral timeline color. */
+  content: ""; /* Draws the decorative track. */
+} /* Ends the timeline track. */
+
+/* Activity row layout. */ .project-activity-item {
+  position: relative; /* Anchors the status dot to its row. */
+  display: flex; /* Places content beside the timeline. */
+  align-items: flex-start; /* Aligns each row to its dot. */
+  min-width: 0; /* Allows long task names to wrap. */
+  padding: 18px 0 18px 30px; /* Reserves space for the timeline marker. */
+  border-bottom: 1px solid #eef0f4; /* Separates neighboring events. */
+} /* Ends activity row layout. */
+
+/* Removes the final divider. */ .project-activity-item:last-child {
+  border-bottom: 0; /* Finishes the timeline without a trailing line. */
+} /* Ends final-row styling. */
+
+/* Colored timeline dot. */ .project-activity-indicator {
+  position: absolute; /* Places the dot on the timeline track. */
+  top: 22px; /* Aligns the dot with the activity heading. */
+  left: 0; /* Centers the dot on the track. */
+  width: 16px; /* Sets the dot diameter. */
+  height: 16px; /* Sets the dot diameter. */
+  border: 4px solid #fff; /* Separates the dot from the track. */
+  border-radius: 50%; /* Makes the marker circular. */
+  background: #f97316; /* Uses the project's accent color. */
+  box-shadow: 0 0 0 2px #fed7aa; /* Adds a soft accent halo. */
+} /* Ends marker styling. */
+
+/* Timeline event text. */ .project-activity-copy {
+  min-width: 0; /* Allows text to wrap inside the panel. */
+  flex: 1; /* Uses the remaining row width. */
+} /* Ends event content layout. */
+
+/* Activity heading. */ .project-activity-heading {
+  margin: 0 0 7px; /* Separates the heading from its details. */
+  color: #202a3b; /* Emphasizes actor and task names. */
+  font-size: 14px; /* Keeps the heading compact. */
+  line-height: 1.5; /* Improves readability. */
+} /* Ends heading styling. */
+
+/* Bold activity names. */ .project-activity-heading strong {
+  color: #202a3b; /* Keeps names high contrast. */
+  font-weight: 600; /* Gives names the requested semibold weight. */
+} /* Ends name styling. */
+
+/* Backend activity details. */ .project-activity-description {
+  margin: 0 0 8px; /* Separates details from the status transition. */
+  color: #596579; /* Uses a muted body-text color. */
+  font-size: 13px; /* Keeps details secondary to the heading. */
+  line-height: 1.5; /* Improves reading on narrow screens. */
+} /* Ends description styling. */
+
+/* Status transition line. */ .project-activity-transition {
+  display: flex; /* Keeps the status badges on one compact line. */
+  flex-wrap: wrap; /* Allows badges to wrap on small screens. */
+  align-items: center; /* Vertically aligns text and badges. */
+  gap: 6px; /* Separates each transition element. */
+  margin: 0 0 8px; /* Adds space before the timestamp. */
+  color: #596579; /* Keeps transition wording subdued. */
+  font-size: 12px; /* Makes the transition a secondary detail. */
+} /* Ends transition styling. */
+
+/* Status badge base style. */ .project-activity-badge {
+  display: inline-flex; /* Fits the label into a compact pill. */
+  align-items: center; /* Centers badge text vertically. */
+  padding: 3px 8px; /* Gives the status label a soft capsule shape. */
+  border-radius: 999px; /* Rounds the status badge fully. */
+  font-size: 11px; /* Keeps badges compact. */
+  font-weight: 600; /* Makes status labels easy to scan. */
+} /* Ends badge base style. */
+
+/* Previous status badge. */ .project-activity-badge-from {
+  background: #f1f3f7; /* Uses a subtle gray for the prior state. */
+  color: #667085; /* Keeps the old state visually secondary. */
+} /* Ends previous status styling. */
+
+/* New status badge. */ .project-activity-badge-to {
+  background: #e7f7ee; /* Highlights the resulting state in green. */
+  color: #16834a; /* Gives the new state clear contrast. */
+} /* Ends new status styling. */
+
+/* Activity timestamp. */ .project-activity-copy time {
+  color: #788397; /* Makes timestamps visually secondary. */
+  font-size: 12px; /* Keeps timestamp text unobtrusive. */
+} /* Ends timestamp styling. */
+
+/* Activity empty and loading states. */ .project-activity-empty {
+  padding: 30px 0; /* Centers empty-state spacing within the panel. */
+  color: #788397; /* Uses muted text for helper messages. */
+  text-align: center; /* Centers the message. */
+} /* Ends activity empty-state styling. */
+
+/* Files panel surface. */ .project-files {
+  position: relative; /* Provides a stacking context for the lightbox. */
+  min-height: 260px; /* Keeps the tab spacious when empty. */
+  margin: 24px; /* Separates the panel from the project header. */
+  padding: 24px; /* Gives each file section comfortable spacing. */
+  border: 1px solid #e8ecf2; /* Defines the Files panel edge. */
+  border-radius: 16px; /* Softens the panel corners. */
+  background: #fff; /* Keeps file cards on a clean surface. */
+  box-shadow: 0 12px 32px rgb(31 41 55 / 5%); /* Lifts the panel slightly. */
+} /* Ends Files panel styling. */
+
+/* Responsive file card grids. */ .project-files-grid {
+  display: grid; /* Uses a responsive grid for cards. */
+  grid-template-columns: minmax(0, 1fr); /* Keeps cards single-column on narrow screens. */
+  gap: 14px; /* Separates adjacent cards. */
+  margin: 0; /* Removes browser list spacing. */
+  padding: 0; /* Aligns cards with section headings. */
+  list-style: none; /* Hides browser list markers. */
+} /* Ends file grid styling. */
+
+/* Note card with colored left edge. */ .project-file-note-card {
+  position: relative; /* Anchors the task label inside the card. */
+  min-width: 0; /* Allows long note text to wrap. */
+  padding: 16px 16px 14px; /* Gives note content comfortable spacing. */
+  border: 1px solid #e8ecf2; /* Defines the note card edge. */
+  border-left: 4px solid #7c6ce7; /* Adds the requested colored note accent. */
+  border-radius: 10px; /* Softens the note card corners. */
+  background: #fbfaff; /* Gives note cards a subtle tinted surface. */
+  box-shadow: 0 3px 12px rgb(31 41 55 / 4%); /* Adds gentle card depth. */
+} /* Ends note card styling. */
+
+/* Task name label on each file card. */ .project-file-task-label {
+  display: block; /* Keeps the task label anchored in the card corner. */
+  max-width: 65%; /* Prevents long task titles covering the note text. */
+  margin: 0 0 12px auto; /* Places the label at the upper-right edge. */
+  overflow: hidden; /* Keeps long titles within the badge. */
+  padding: 4px 9px; /* Gives the label a compact pill shape. */
+  border-radius: 999px; /* Rounds the task label. */
+  background: #f1f3f8; /* Distinguishes the task title from file content. */
+  color: #596579; /* Keeps the label readable but secondary. */
+  font-size: 10px; /* Makes it a small metadata badge. */
+  font-weight: 600; /* Improves task-label scanability. */
+  text-overflow: ellipsis; /* Truncates very long task titles. */
+  white-space: nowrap; /* Keeps the task label compact. */
+} /* Ends task label styling. */
+
+/* Note content. */ .project-file-note-text {
+  margin: 0 0 12px; /* Separates note text from attribution. */
+  color: #354052; /* Makes saved note content easy to read. */
+  font-size: 14px; /* Keeps note content comfortable to scan. */
+  line-height: 1.6; /* Gives multi-line notes more breathing room. */
+  white-space: pre-wrap; /* Preserves intended note line breaks. */
+  overflow-wrap: anywhere; /* Prevents long unbroken text from overflowing. */
+} /* Ends note text styling. */
+
+/* File authorship metadata. */ .project-file-note-card small,
+.project-file-image-card small {
+  display: block; /* Places metadata beneath file content. */
+  color: #788397; /* Uses subdued metadata text. */
+  font-size: 11px; /* Keeps attribution visually secondary. */
+  line-height: 1.5; /* Improves metadata readability. */
+} /* Ends file metadata styling. */
+
+/* Image card. */ .project-file-image-card {
+  min-width: 0; /* Allows long image names to wrap. */
+  padding: 14px; /* Gives the preview a clear card boundary. */
+  border: 1px solid #e8ecf2; /* Defines the image card edge. */
+  border-radius: 10px; /* Softens image card corners. */
+  background: #fff; /* Keeps image cards bright. */
+  box-shadow: 0 3px 12px rgb(31 41 55 / 4%); /* Adds a gentle card shadow. */
+} /* Ends image card styling. */
+
+/* Clickable thumbnail. */ .project-file-image {
+  display: grid; /* Stacks thumbnail and file name. */
+  justify-items: start; /* Aligns preview content to the card edge. */
+  gap: 9px; /* Separates the image and its name. */
+  width: 100%; /* Makes the preview target easy to click. */
+  margin: 0 0 10px; /* Separates the preview from attribution. */
+  padding: 0; /* Removes default button padding. */
+  border: 0; /* Removes default button border. */
+  background: transparent; /* Keeps the button surface invisible. */
+  color: #4966c9; /* Uses a recognizable interactive color. */
+  cursor: zoom-in; /* Signals that the image can be enlarged. */
+  font: inherit; /* Matches the surrounding interface typography. */
+  text-align: left; /* Aligns the file name with the image. */
+} /* Ends thumbnail button styling. */
+
+/* Compact thumbnail image. */ .project-file-image img {
+  display: block; /* Removes inline image baseline spacing. */
+  width: 100%; /* Fills the available card width. */
+  max-height: 190px; /* Keeps the grid compact. */
+  border-radius: 8px; /* Softens thumbnail corners. */
+  object-fit: cover; /* Fills the preview without stretching. */
+  background: #f5f6f7; /* Shows a neutral backdrop while loading. */
+} /* Ends thumbnail image styling. */
+
+/* Image file name. */ .project-file-image span {
+  overflow-wrap: anywhere; /* Prevents long filenames from overflowing. */
+  font-size: 12px; /* Keeps file labels compact. */
+} /* Ends filename styling. */
+
+/* Empty file section. */ .project-files-empty {
+  padding: 18px 0; /* Keeps empty states proportional to their section. */
+  color: #788397; /* Uses muted helper text. */
+  font-size: 13px; /* Keeps empty messages unobtrusive. */
+  text-align: center; /* Centers the message. */
+} /* Ends Files empty-state styling. */
+
+/* Dimmed lightbox background. */ .project-lightbox-backdrop {
+  position: fixed; /* Covers the complete viewport. */
+  z-index: 1000; /* Displays above project content and navigation. */
+  inset: 0; /* Stretches the backdrop to every viewport edge. */
+  display: grid; /* Centers the image dialog. */
+  place-items: center; /* Centers the lightbox in both directions. */
+  padding: 24px; /* Keeps the dialog away from small viewport edges. */
+  background: rgb(12 17 28 / 82%); /* Creates the dark lightbox backdrop. */
+  backdrop-filter: blur(5px); /* Softens the page behind the modal. */
+} /* Ends lightbox backdrop styling. */
+
+/* Lightbox dialog. */ .project-lightbox {
+  position: relative; /* Anchors the control bar to the dialog. */
+  display: grid; /* Stacks actions, image, and caption. */
+  justify-items: center; /* Centers the enlarged image. */
+  width: min(100%, 1080px); /* Limits the dialog on wide screens. */
+  max-height: min(92vh, 900px); /* Keeps the modal within the viewport. */
+  overflow: auto; /* Allows the image to scroll on short viewports. */
+  padding: 56px 18px 18px; /* Reserves space for top-right controls. */
+  border: 1px solid rgb(255 255 255 / 18%); /* Defines the modal edge. */
+  border-radius: 16px; /* Softens the modal corners. */
+  background: #151923; /* Provides a dark image presentation surface. */
+  box-shadow: 0 24px 80px rgb(0 0 0 / 45%); /* Adds modal depth. */
+} /* Ends lightbox dialog styling. */
+
+/* Lightbox top-right controls. */ .project-lightbox-actions {
+  position: absolute; /* Anchors controls in the dialog corner. */
+  top: 12px; /* Offsets actions from the top edge. */
+  right: 12px; /* Aligns actions with the right edge. */
+  display: flex; /* Places download and close controls together. */
+  align-items: center; /* Vertically aligns the controls. */
+  gap: 9px; /* Separates the two buttons. */
+} /* Ends lightbox action layout. */
+
+/* Download action. */ .project-lightbox-download {
+  display: inline-flex; /* Centers the label inside the download control. */
+  align-items: center; /* Vertically centers the label. */
+  min-height: 38px; /* Provides a comfortable click target. */
+  padding: 0 14px; /* Adds horizontal button spacing. */
+  border: 1px solid rgb(255 255 255 / 25%); /* Outlines the download control. */
+  border-radius: 9px; /* Softens the button corners. */
+  background: #f97316; /* Uses the project accent for download. */
+  color: #fff; /* Ensures accessible button contrast. */
+  font-size: 13px; /* Keeps the action label compact. */
+  font-weight: 600; /* Emphasizes the action. */
+  text-decoration: none; /* Removes the link underline. */
+} /* Ends download control styling. */
+
+/* Close action. */ .project-lightbox-close {
+  display: grid; /* Centers the close icon. */
+  width: 38px; /* Creates a square click target. */
+  height: 38px; /* Creates a square click target. */
+  place-items: center; /* Centers the X inside the control. */
+  border: 1px solid rgb(255 255 255 / 25%); /* Outlines the close control. */
+  border-radius: 9px; /* Softens the button corners. */
+  background: rgb(255 255 255 / 12%); /* Keeps the close control visible. */
+  color: #fff; /* Ensures the X contrasts with the dark modal. */
+  cursor: pointer; /* Signals the close action. */
+  font-size: 24px; /* Makes the X easy to see. */
+  line-height: 1; /* Aligns the X visually. */
+} /* Ends close control styling. */
+
+/* Enlarged image. */ .project-lightbox-image {
+  display: block; /* Removes inline image baseline spacing. */
+  max-width: 100%; /* Keeps the image within the dialog width. */
+  max-height: calc(92vh - 120px); /* Keeps the image within the viewport. */
+  border-radius: 8px; /* Softens the image corners. */
+  object-fit: contain; /* Shows the full image without cropping. */
+} /* Ends enlarged image styling. */
+
+/* Lightbox image caption. */ .project-lightbox-caption {
+  margin: 12px 0 0; /* Separates the caption from the image. */
+  color: #e6e9ef; /* Keeps caption readable on the dark surface. */
+  font-size: 12px; /* Keeps caption visually secondary. */
+  overflow-wrap: anywhere; /* Prevents long filenames from overflowing. */
+  text-align: center; /* Centers the image name. */
+} /* Ends lightbox caption styling. */
+
+/* Two-column cards at tablet widths. */ @media (min-width: 768px) {
+  .project-files-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* Uses two columns when space allows. */
+  } /* Ends tablet card grid. */
+} /* Ends tablet breakpoint. */
+
+/* Three-column cards on desktop. */ @media (min-width: 1024px) {
+  .project-files-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)); /* Uses three columns on wide screens. */
+  } /* Ends desktop card grid. */
+} /* Ends desktop breakpoint. */
+
+
+/* Tighter card gaps. */ .project-files-grid {
+  gap: 12px; /* Keeps the compact card grid balanced. */
+} /* Ends compact grid spacing. */
+
+/* Compact note card. */ .project-file-note-card {
+  padding: 11px 12px 0; /* Reduces card height while keeping readable content. */
+  border-left-width: 4px; /* Retains the fine colored note accent. */
+  border-radius: 8px; /* Keeps note corners understated. */
+  background: #fff; /* Uses a clean card background. */
+  box-shadow: 0 2px 8px rgb(31 41 55 / 3%); /* Adds only a subtle lift. */
+} /* Ends compact note card styling. */
+
+/* Compact task label. */ .project-file-note-card .project-file-task-label,
+.project-file-image-card .project-file-task-label {
+  max-width: 78%; /* Gives task titles more room without crowding the card. */
+  margin-bottom: 8px; /* Reduces the gap before file content. */
+  padding: 3px 7px; /* Shrinks the task label. */
+  font-size: 9px; /* Keeps the label discreet. */
+} /* Ends compact task label styling. */
+
+/* Note icon and text alignment. */ .project-file-note-content {
+  display: flex; /* Places the small icon beside the note. */
+  align-items: flex-start; /* Aligns the icon with the first text line. */
+  gap: 9px; /* Separates the icon and note body. */
+  min-height: 40px; /* Keeps cards aligned across the grid. */
+} /* Ends note content layout. */
+
+/* Small note icon. */ .project-file-note-icon {
+  display: grid; /* Centers the note glyph in its spot. */
+  flex: 0 0 22px; /* Reserves a compact icon column. */
+  width: 22px; /* Sets the icon container width. */
+  height: 22px; /* Sets the icon container height. */
+  place-items: center; /* Centers the note glyph. */
+  border-radius: 6px; /* Softens the icon background. */
+  background: #f2efff; /* Adds a quiet purple note tint. */
+  color: #7664d8; /* Colors the note icon. */
+} /* Ends note icon container. */
+
+/* Note glyph. */ .project-file-note-icon svg {
+  width: 14px; /* Keeps the glyph small. */
+  height: 14px; /* Keeps the glyph small. */
+  fill: none; /* Uses a crisp outline icon. */
+  stroke: currentColor; /* Inherits the icon accent. */
+  stroke-linecap: round; /* Smooths icon line ends. */
+  stroke-linejoin: round; /* Smooths icon line corners. */
+  stroke-width: 1.7; /* Keeps the outline visible at small size. */
+} /* Ends note glyph styling. */
+
+/* Clean regular-weight note text. */ .project-file-note-text {
+  flex: 1; /* Uses the remaining card width. */
+  margin: 1px 0 9px; /* Keeps text close to the icon. */
+  color: #354052; /* Maintains clear text contrast. */
+  font-size: 14px; /* Uses the requested clean 14px type. */
+  font-weight: 400; /* Avoids bold note text. */
+  line-height: 1.45; /* Keeps multi-line notes compact. */
+} /* Ends note text layout. */
+
+/* Fine separator and note metadata. */ .project-file-note-footer {
+  display: flex; /* Places the author and date on one line. */
+  flex-wrap: wrap; /* Allows metadata to wrap on narrow cards. */
+  justify-content: space-between; /* Anchors the author and date at opposite ends. */
+  gap: 4px 10px; /* Keeps wrapped metadata spaced. */
+  margin: 0 -12px; /* Extends the separator to both card edges. */
+  padding: 8px 12px; /* Gives metadata compact inner spacing. */
+  border-top: 1px solid #edf0f5; /* Separates metadata from note content. */
+  color: #788397; /* Uses subtle gray metadata text. */
+  font-size: 10px; /* Keeps attribution compact. */
+  line-height: 1.4; /* Preserves legibility at small size. */
+} /* Ends note footer styling. */
+
+/* Compact image cards. */ .project-file-image-card {
+  padding: 9px; /* Reduces image card bulk. */
+  border-radius: 9px; /* Keeps image cards polished. */
+  box-shadow: 0 2px 8px rgb(31 41 55 / 4%); /* Adds a gentle card shadow. */
+} /* Ends compact image card styling. */
+
+/* Clickable thumbnail container. */ .project-file-image {
+  position: relative; /* Anchors the hover overlay to the thumbnail. */
+  display: block; /* Gives the thumbnail a single image area. */
+  width: 100%; /* Fills the compact grid card. */
+  aspect-ratio: 4 / 3; /* Keeps image tiles aligned in the grid. */
+  margin: 0 0 8px; /* Separates the preview from attribution. */
+  overflow: hidden; /* Clips the image and hover overlay to rounded corners. */
+  border-radius: 7px; /* Softens the thumbnail edges. */
+} /* Ends thumbnail container styling. */
+
+/* Compact image crop. */ .project-file-image img {
+  width: 100%; /* Fills each grid tile. */
+  height: 100%; /* Fills the fixed preview ratio. */
+  max-height: none; /* Lets the grid ratio control thumbnail height. */
+  border-radius: 7px; /* Matches the button image corner. */
+  transition: transform 180ms ease; /* Adds a subtle hover zoom. */
+} /* Ends compact image crop styling. */
+
+/* Centered hover zoom affordance. */ .project-file-image .project-file-image-overlay {
+  position: absolute; /* Covers the thumbnail image. */
+  inset: 0; /* Fills the complete image area. */
+  display: flex; /* Centers the zoom icon and label. */
+  flex-direction: column; /* Stacks icon and label. */
+  align-items: center; /* Centers overlay content horizontally. */
+  justify-content: center; /* Centers overlay content vertically. */
+  gap: 5px; /* Separates the icon from the label. */
+  background: rgb(12 17 28 / 48%); /* Adds the requested subtle dark hover effect. */
+  color: #fff; /* Keeps the zoom label readable. */
+  opacity: 0; /* Hides the overlay until hover or keyboard focus. */
+  transition: opacity 160ms ease; /* Softens the overlay appearance. */
+} /* Ends zoom overlay styling. */
+
+/* Zoom icon. */ .project-file-image-overlay svg {
+  width: 25px; /* Sets the zoom icon size. */
+  height: 25px; /* Sets the zoom icon size. */
+  fill: none; /* Uses an outline magnifier. */
+  stroke: currentColor; /* Inherits white overlay text color. */
+  stroke-linecap: round; /* Smooths icon line ends. */
+  stroke-width: 1.8; /* Keeps the magnifier clear. */
+} /* Ends zoom icon styling. */
+
+/* Zoom label. */ .project-file-image-overlay span {
+  font-size: 11px; /* Keeps the label small. */
+  font-weight: 600; /* Makes the hover action legible. */
+} /* Ends zoom label styling. */
+
+/* Shows the zoom affordance on hover and focus. */ .project-file-image:hover .project-file-image-overlay,
+.project-file-image:focus-visible .project-file-image-overlay {
+  opacity: 1; /* Reveals the dark overlay and zoom icon. */
+} /* Ends image hover state. */
+
+/* Slight image zoom on hover. */ .project-file-image:hover img {
+  transform: scale(1.035); /* Adds a restrained zoom animation. */
+} /* Ends hover zoom effect. */
+
+/* Image filename below the thumbnail. */ .project-file-image .project-file-image-name {
+  display: block; /* Places filename below the image area. */
+  margin-top: 8px; /* Separates the filename from the preview. */
+  color: #4966c9; /* Keeps filename link-like without making it a link. */
+  font-size: 11px; /* Keeps labels compact. */
+  font-weight: 500; /* Helps distinguish the filename from metadata. */
+} /* Ends image filename styling. */
+
+/* Image uploader and optional date. */ .project-file-image-meta {
+  display: block; /* Keeps attribution below the image preview. */
+  color: #788397; /* Uses subdued metadata color. */
+  font-size: 10px; /* Makes image metadata compact. */
+  line-height: 1.45; /* Keeps attribution readable. */
+} /* Ends image metadata styling. */
+
+/* Two-column cards at small tablet widths. */ @media (min-width: 640px) {
+  .project-files-attachments {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* Uses two compact image columns. */
+  } /* Ends small tablet image grid. */
+} /* Ends small tablet breakpoint. */
+
+/* Four image columns and compact note columns on desktop. */ @media (min-width: 1024px) {
+  .project-files-attachments {
+    grid-template-columns: repeat(4, minmax(0, 1fr)); /* Uses the requested four-column image grid. */
+  } /* Ends desktop image grid. */
+  .project-files-notes {
+    grid-template-columns: repeat(3, minmax(0, 1fr)); /* Keeps notes from making the page unnecessarily long. */
+  } /* Ends desktop note grid. */
+} /* Ends desktop file grid breakpoint. */
+
+/* Uses the requested compact spacing for the unified share list. */ .project-files-shares {
+  gap: 20px; /* Separates share cards with the requested gap-5 spacing. */
+} /* Ends unified share grid spacing. */
+
+/* One complete note-and-image share card. */ .project-file-share-card {
+  display: flex; /* Keeps each card's footer at the bottom. */
+  flex-direction: column; /* Stacks images, note text, and metadata. */
+  min-width: 0; /* Allows long share text to wrap. */
+  min-height: 180px; /* Keeps sparse image-only cards balanced. */
+  padding: 12px; /* Gives the unified share content compact spacing. */
+  border: 1px solid #e8ecf2; /* Defines each share card. */
+  border-radius: 10px; /* Softens card corners. */
+  background: #fff; /* Keeps shares on a clean surface. */
+  box-shadow: 0 3px 12px rgb(31 41 55 / 4%); /* Adds a subtle card lift. */
+} /* Ends unified share card styling. */
+
+/* Image area at the top of a share. */ .project-file-share-media {
+  display: grid; /* Supports multiple images within one share card. */
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); /* Fits attached images without making another section. */
+  gap: 7px; /* Keeps multiple thumbnails distinct. */
+  margin-bottom: 10px; /* Places note text immediately below the images. */
+} /* Ends share image area. */
+
+/* Clickable image in a share. */ .project-file-share-image {
+  position: relative; /* Anchors the hover zoom overlay. */
+  display: block; /* Makes the complete thumbnail clickable. */
+  min-width: 0; /* Prevents the grid child from overflowing. */
+  height: 176px; /* Gives every share image the requested h-44 frame. */
+  aspect-ratio: auto; /* Uses the fixed height instead of a variable crop ratio. */
+  padding: 0; /* Removes native button padding. */
+  overflow: hidden; /* Clips image and overlay to the card shape. */
+  border: 0; /* Removes native button borders. */
+  border-radius: 8px; /* Applies the requested rounded image frame. */
+  background: #f5f6f7; /* Provides a neutral image backdrop. */
+  cursor: zoom-in; /* Signals the lightbox action. */
+} /* Ends share image button. */
+
+/* Share thumbnail crop. */ .project-file-share-image img {
+  display: block; /* Removes inline image baseline spacing. */
+  width: 100%; /* Fills the thumbnail width. */
+  height: 100%; /* Fills the thumbnail aspect ratio. */
+  object-fit: cover; /* Crops the thumbnail without stretching. */
+  transition: transform 180ms ease; /* Adds a subtle zoom on hover. */
+} /* Ends share thumbnail styling. */
+
+/* Dark zoom overlay for share images. */ .project-file-share-image .project-file-image-overlay {
+  position: absolute; /* Covers the complete thumbnail. */
+  inset: 0; /* Fills the thumbnail area. */
+  display: flex; /* Centers the magnifier and label. */
+  flex-direction: column; /* Stacks the icon and zoom label. */
+  align-items: center; /* Centers overlay content horizontally. */
+  justify-content: center; /* Centers overlay content vertically. */
+  gap: 5px; /* Separates icon and label. */
+  background: rgb(12 17 28 / 48%); /* Adds a subtle dark hover effect. */
+  color: #fff; /* Keeps the zoom label visible. */
+  opacity: 0; /* Hides the overlay until hover or focus. */
+  transition: opacity 160ms ease; /* Softens overlay appearance. */
+} /* Ends share image overlay. */
+
+/* Share zoom icon. */ .project-file-share-image .project-file-image-overlay svg {
+  width: 25px; /* Sets the magnifier size. */
+  height: 25px; /* Sets the magnifier size. */
+  fill: none; /* Uses an outline icon. */
+  stroke: currentColor; /* Inherits the white overlay color. */
+  stroke-linecap: round; /* Smooths icon line ends. */
+  stroke-width: 1.8; /* Keeps the icon clear at small sizes. */
+} /* Ends share zoom icon. */
+
+/* Share zoom label. */ .project-file-share-image .project-file-image-overlay span {
+  font-size: 11px; /* Keeps the zoom label compact. */
+  font-weight: 600; /* Makes the action readable. */
+} /* Ends share zoom label. */
+
+/* Shows the zoom action on hover and keyboard focus. */ .project-file-share-image:hover .project-file-image-overlay,
+.project-file-share-image:focus-visible .project-file-image-overlay {
+  opacity: 1; /* Reveals the dark overlay and magnifier. */
+} /* Ends share image hover state. */
+
+/* Slight thumbnail zoom. */ .project-file-share-image:hover img {
+  transform: scale(1.035); /* Adds a restrained hover animation. */
+} /* Ends thumbnail zoom. */
+
+/* Share note body. */ .project-file-share-note {
+  display: flex; /* Aligns a text-only note icon beside the note. */
+  align-items: flex-start; /* Aligns the icon with the first text line. */
+  gap: 9px; /* Separates note icon and body. */
+  margin: 0 0 12px; /* Separates note content from metadata. */
+} /* Ends share note layout. */
+
+/* Share note icon. */ .project-file-share-note .project-file-note-icon {
+  flex: 0 0 22px; /* Reserves a compact icon column. */
+} /* Ends share note icon layout. */
+
+/* Regular-weight share note text. */ .project-file-share-note p {
+  min-width: 0; /* Allows long note content to wrap. */
+  margin: 1px 0 0; /* Aligns note text with the icon. */
+  color: #354052; /* Keeps note content readable. */
+  font-size: 14px; /* Uses the requested 14px note type. */
+  font-weight: 400; /* Avoids bold note text. */
+  line-height: 1.5; /* Improves multi-line note readability. */
+  white-space: pre-wrap; /* Preserves intended note line breaks. */
+  overflow-wrap: anywhere; /* Prevents long unbroken text from overflowing. */
+} /* Ends share note text. */
+
+/* Fine separator and share metadata. */ .project-file-share-meta {
+  display: flex; /* Places task, author, and time at the card bottom. */
+  flex-wrap: wrap; /* Allows metadata to wrap on narrow cards. */
+  align-items: center; /* Aligns footer metadata consistently. */
+  gap: 5px 12px; /* Separates footer fields. */
+  margin-top: auto; /* Anchors metadata beneath image and note content. */
+  padding-top: 9px; /* Separates metadata from share content. */
+  border-top: 1px solid #edf0f5; /* Draws the requested fine gray divider. */
+  color: #788397; /* Uses quiet metadata text. */
+  font-size: 10px; /* Keeps footer compact. */
+  line-height: 1.4; /* Preserves legibility at small size. */
+} /* Ends share metadata styling. */
+
+/* Keeps the task title distinct in the footer. */ .project-file-share-task {
+  flex-basis: 100%; /* Gives the task name its own footer line. */
+  color: #596579; /* Gives task context a subtle emphasis. */
+  font-size: 11px; /* Keeps the task label compact. */
+  font-weight: 600; /* Makes the task title easy to scan. */
+} /* Ends share task title styling. */
+
+/* Three-column share cards on large screens. */ @media (min-width: 1024px) {
+  .project-files-shares {
+    grid-template-columns: repeat(3, minmax(0, 1fr)); /* Uses the requested three-column desktop grid. */
+  } /* Ends unified share column count. */
+} /* Ends large-screen share grid. */
+
+.project-columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px;
+}
+
+.project-column {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 8px;
+  background: #e5e7eb;
+}
+
+.project-column > .project-task {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-height: 142px;
+  margin-bottom: 12px;
+  padding: 20px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at top right, rgba(219, 234, 254, 0.58), transparent 58%),
+    linear-gradient(145deg, #fff 0%, #fbfcff 62%, #f7f8ff 100%);
+  box-shadow: 0 7px 20px rgba(31, 41, 55, 0.07), 0 1px 3px rgba(31, 41, 55, 0.05);
+  cursor: grab;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+.project-column > .project-task-static { /* Uses a normal cursor for cards that cannot be dragged. */
+  cursor: default; /* Avoids implying drag permission. */
+}
+
+.project-column > .project-task:hover {
+  transform: translateY(-2px);
+  border-color: #dbe5f4;
+  box-shadow: 0 12px 26px rgba(31, 41, 55, 0.11), 0 2px 5px rgba(31, 41, 55, 0.05);
+}
+
+.project-column > .project-task.project-task-draggable:active { /* Shows grabbing only for draggable cards. */
+  cursor: grabbing;
+}
+
+.project-task-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 15px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.project-task-main:focus-visible {
+  outline: 2px solid #6b8de3;
+  outline-offset: 4px;
+}
+
+.project-task-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding-top: 1px;
+}
+
+.project-task-deadline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #788397;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.project-task-deadline > span {
+  color: #8b95a7;
+  font-size: 14px;
+}
+
+.project-task-priority {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: rgba(255, 165, 0, 0.1);
+  color: #d97706;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.project-task-priority.priority-high {
+  background: rgba(255, 75, 75, 0.1);
+  color: #dc2626;
+}
+
+.project-task-priority.priority-medium {
+  background: rgba(255, 165, 0, 0.1);
+  color: #d97706;
+}
+
+.project-task-priority.priority-low {
+  background: rgba(76, 175, 80, 0.1);
+  color: #2e7d32;
+}
+
+.project-task-title {
+  margin: 0;
+  color: #293244;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.project-task-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  padding: 2px 2px 1px 0;
+}
+
+.project-task-action {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #8a94a5;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.project-task-action:hover {
+  border-color: #e6eaf0;
+  background: #fff;
+  color: #39465b;
+}
+
+.project-task-action svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.project-column p {
+  margin: 0 0 16px;
+  color: #111827;
+  font-weight: 600;
+}
+
+.project-column-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.project-column-count {
+  padding: 2px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 9999px;
+  background: #fff;
+  color: #4b5563;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+.project-search-status { margin: 12px 24px; color: #6b7280; font-size: 13px; } /* Styles the debounced Board search status. */
+
+.project-column > button {
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: #6b7280;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dashboard:has(.projects-page) .projects-page h1 {
+  display: flex;
+  align-items: center;
+  height: 77px;
+  margin: 0;
+  padding: 0 40px;
+  background: #f5f6f7;
+  color: #242a36;
+  font-size: 28px;
+}
+
+.projects-navigation {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.projects-navigation .nav-link {
+  cursor: default;
+  border: 1px solid transparent;
+  color: #9298a5;
+  font-weight: 500;
+}
+
+.projects-navigation a.nav-link,
+.projects-navigation button.nav-link {
+  cursor: pointer;
+}
+
+.projects-navigation button.nav-link {
+  width: 100%;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+}
+
+.projects-navigation .nav-link.active {
+  background: transparent;
+  color: #9298a5;
+  font-weight: 500;
+}
+
+.projects-navigation .nav-link:hover,
+.projects-navigation button.nav-link:hover {
+  background: #f7f6ff;
+  border-color: #fff;
+  color: #202633;
+}
+
+.projects-navigation svg {
+  flex: 0 0 18px;
+}
+
+.projects-channel-heading {
+  margin: 27px 11px 8px;
+  color: #9298a5;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.projects-navigation-bottom {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #eceef2;
+}
+
+.project-task-form {
+  display: grid;
+  gap: 8px;
+  margin: 12px 24px;
+  color: #4b5563;
+  font-size: 13px;
+}
+
+.project-task-form input {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #dfe1e8;
+  border-radius: 6px;
+  font: inherit;
+}
+
+.project-task-form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.project-task-form-actions button {
+  padding: 7px 10px;
+  border: 1px solid #dfe1e8;
+  border-radius: 6px;
+  background: #fff;
+  color: #4b5563;
+  font: inherit;
+  cursor: pointer;
+}
+
+.project-task-form-actions button[type="submit"] {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #fff;
+}
+
+.project-task-form .project-task-error {
+  margin: 0;
+  color: #b42318;
+}
+
+.project-modal-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(17, 24, 39, 0.46);
+  backdrop-filter: blur(5px);
+  animation: project-modal-fade-in 180ms ease-out;
+}
+
+.project-edit-modal {
+  width: min(100%, 480px);
+  max-height: 90vh;
+  padding: 26px;
+  overflow-y: auto;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at top right, rgba(219, 234, 254, 0.48), transparent 55%),
+    #fff;
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.24);
+  animation: project-modal-slide-in 220ms ease-out;
+}
+
+.project-details-modal {
+  width: min(100%, 560px);
+}
+
+.project-task-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.project-task-details > div {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e8ecf2;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.86);
+}
+
+.project-task-details dt {
+  margin-bottom: 6px;
+  color: #788397;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.project-task-details dd {
+  margin: 0;
+  color: #293244;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.project-edit-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.project-edit-project-name {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 18px;
+  padding: 11px 13px;
+  border: 1px solid #e1e6ee;
+  border-radius: 9px;
+  background: #f8f9fb;
+}
+
+.project-edit-project-name strong {
+  color: #202a3b;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.project-edit-eyebrow {
+  color: #71809a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.project-edit-modal-header h2 {
+  margin: 6px 0 4px;
+  color: #202a3b;
+  font-size: 23px;
+}
+
+.project-edit-modal-header p {
+  margin: 0;
+  color: #7b8495;
+  font-size: 13px;
+}
+
+.project-modal-close {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(238, 242, 247, 0.8);
+  color: #657187;
+  font-size: 23px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.project-edit-form {
+  display: grid;
+  gap: 10px;
+}
+
+.project-edit-form label {
+  margin-top: 5px;
+  color: #485368;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.project-edit-form input,
+.project-edit-form select,
+.project-edit-form textarea {
+  width: 100%;
+  min-width: 0;
+  height: 43px;
+  padding: 0 12px;
+  border: 1px solid #e1e6ee;
+  border-radius: 10px;
+  outline: none;
+  background: rgba(255, 255, 255, 0.9);
+  color: #293244;
+  font: inherit;
+  font-size: 13px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.project-edit-form input:focus,
+.project-edit-form select:focus,
+.project-edit-form textarea:focus {
+  border-color: #8ba9e8;
+  box-shadow: 0 0 0 3px rgba(93, 132, 218, 0.13);
+}
+
+.project-edit-form input:disabled, /* Targets locked text and date inputs. */
+.project-edit-form select:disabled { /* Targets locked selection fields. */
+  opacity: 1; /* Keeps disabled values fully legible. */
+  color: #111827 !important; /* Uses dark text for clear disabled-field contrast. */
+}
+
+.project-edit-permission-note { /* Styles the task ownership notice. */
+  margin: 0; /* Keeps the notice compact above the form fields. */
+  color: #788397; /* Uses subdued text for the informational message. */
+  font-size: 12px; /* Keeps the notice visually small. */
+}
+
+.project-edit-form textarea {
+  height: auto;
+  min-height: 90px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.project-edit-note-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.project-edit-note-heading label {
+  margin: 0;
+}
+
+.project-image-button {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #e1e6ee;
+  border-radius: 9px;
+  background: #fff;
+  color: #596579;
+  cursor: pointer;
+}
+
+.project-image-button:hover {
+  border-color: #8ba9e8;
+  color: #4966c9;
+}
+
+.project-image-button svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.project-edit-form input.project-image-input {
+  display: none;
+}
+
+.project-edit-attachment-preview {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.project-edit-attachment-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+  border: 1px solid #e1e6ee;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+.project-edit-attachment-preview button {
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  color: #b42318;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.people-picker {
+  position: relative;
+}
+
+.people-picker-options {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% - 1px);
+  left: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 180px;
+  margin: 0;
+  padding: 5px;
+  overflow-y: auto;
+  border: 1px solid #e1e6ee;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(31, 41, 55, 0.12);
+  list-style: none;
+}
+
+.people-picker-options li button {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #293244;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.people-picker-options li button:hover {
+  background: #f3f6fb;
+}
+
+.people-picker-empty {
+  padding: 8px 10px;
+  color: #788397;
+  font-size: 13px;
+}
+
+.project-edit-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.project-edit-datetime-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.project-edit-form-row > div {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.project-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.project-edit-actions button {
+  min-height: 40px;
+  padding: 0 15px;
+  border: 1px solid #e1e6ee;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+
+.project-edit-actions button:hover {
+  transform: translateY(-1px);
+}
+
+.project-edit-cancel {
+  background: #fff;
+  color: #596579;
+}
+
+.project-edit-save {
+  border-color: #4f6fd8 !important;
+  background: linear-gradient(135deg, #617fe4, #4966c9);
+  color: #fff;
+  box-shadow: 0 5px 12px rgba(73, 102, 201, 0.22);
+}
+
+@keyframes project-modal-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes project-modal-slide-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 560px) {
+  .projects-header {
+    gap: 12px;
+    padding: 12px 16px;
+  }
+
+  .projects-header-search {
+    width: auto;
+    flex: 1;
+  }
+
+  .projects-header-user {
+    gap: 8px;
+  }
+
+  .projects-profile-avatar,
+  .projects-message-button {
+    width: 38px;
+    height: 38px;
+  }
+
+  .project-edit-modal {
+    padding: 21px;
+  }
+
+  .project-task-details {
+    grid-template-columns: 1fr;
+  }
+
+  .project-edit-form-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+    .project-edit-datetime-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Give Kanban columns more room on tablets and phones. */
+@media (max-width: 1024px) {
+  .project-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .projects-page {
+    margin: -20px;
+  }
+
+  .projects-header {
+    min-height: 60px;
+    padding: 12px 20px;
+  }
+
+  .projects-header-search {
+    width: min(260px, 45%);
+  }
+
+  .projects-container {
+    padding: 0;
+  }
+
+  .project-columns {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 16px 20px;
+  }
+
+  .project-column {
+    min-width: 0;
+    padding: 14px;
+  }
+}
+
+/* Reduce project page spacing on narrow phones. */
+@media (max-width: 480px) {
+  .projects-page {
+    margin: -14px;
+  }
+
+  .projects-header {
+    gap: 8px;
+    padding: 10px 14px;
+  }
+
+  .projects-header-search {
+    width: auto;
+    flex: 1;
+  }
+
+  .project-columns {
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .project-column {
+    padding: 12px;
+  }
+
+  .project-column > .project-task {
+    padding: 16px;
+  }
+}

@@ -1,0 +1,132 @@
+.personal-header-panels {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.personal-panel-icon {
+  position: relative;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid #e1e3e8;
+  border-radius: 50%;
+  background: #f5f6f7;
+  color: #4b5260;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.personal-panel-icon:hover {
+  background: #fff;
+  color: #202a3b;
+}
+
+.personal-panel-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.personal-panel-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid #f5f6f7;
+  border-radius: 50%;
+  background: #ef4444;
+}
+
+.personal-panel-popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(340px, calc(100vw - 32px));
+  max-height: min(420px, calc(100vh - 110px));
+  overflow-y: auto;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgb(31 41 55 / 16%);
+  box-sizing: border-box;
+}
+
+.personal-panel-popover h2 {
+  margin: 0 0 12px;
+  color: #202a3b;
+  font-size: 15px;
+}
+
+.personal-panel-popover ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.personal-panel-popover li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid #edf0f4;
+  border-radius: 8px;
+  color: #394457;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.personal-panel-reminder-label {
+  flex-shrink: 0;
+  color: #a16207;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.personal-panel-reminder-label.overdue {
+  color: #dc2626;
+}
+
+.personal-panel-note {
+  display: grid;
+  width: 100%;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.personal-panel-note strong {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.personal-panel-empty {
+  margin: 0;
+  padding: 12px 2px;
+  color: #788397;
+  font-size: 13px;
+}
+
+.personal-panel-error {
+  margin: 0 0 10px;
+  color: #b42318;
+  font-size: 12px;
+}

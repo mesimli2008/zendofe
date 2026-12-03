@@ -1,0 +1,1262 @@
+import { useEffect, useRef, useState } from 'react';
+import MyTasks from '../myTasks/myTask';
+import Projects from '../project/projects';
+import Team from '../team/team';
+import TeamOverview from '../team/TeamOverview';
+import PeoplePicker from '../myTasks/PeoplePicker';
+import ProfileAvatar from './ProfileAvatar';
+import Header from '../components/Header'; // Shares the page header shell and common profile controls.
+import Sidebar from '../sidebar/sidebar';
+import { TEAM_POSITIONS } from '../sidebar/constants';
+import { isTeamLeadUser } from '../myTasks/taskPermissions'; // Reuses the role check for all manager-only controls.
+import {
+  formatDayFirstDateInput,
+  getTodayDateInputValue,
+  isDateBeforeToday,
+  parseDayFirstDate,
+} from '../dateUtils';
+
+const REQUIRED_FIELD_MESSAGE = 'Bu xana mütləq doldurulmalıdır'; // Shares the required-field warning across create forms.
+
+export default function DashboardDesign({
+  user,
+  onLogout,
+  onUpdateCurrentUser,
+  currentPage,
+  setCurrentPage,
+  tasks,
+  projects = [],
+  projectsError,
+  tasksError,
+  handleDeleteTask,
+  handleUpdateTaskStatus,
+  handleEditTask,
+  handleMarkNotificationsRead,
+  isNewTaskModalOpen,
+  setIsNewTaskModalOpen,
+  newTaskTitle,
+  setNewTaskTitle,
+  setNewTaskProjectId,
+  newTaskPeople,
+  setNewTaskPeople,
+  availablePeople,
+  teamMembers,
+  teamProfileError,
+  onTeamProfileImageChange,
+  onDeleteTeamMember,
+  onUpdateTeamMember,
+  isNewPersonModalOpen,
+  openNewPersonModal,
+  closeNewPersonModal,
+  newPersonFirstName,
+  setNewPersonFirstName,
+  newPersonLastName,
+  setNewPersonLastName,
+  newPersonPosition,
+  setNewPersonPosition,
+  newPersonError,
+  setNewPersonError,
+  isCreatingPerson,
+  handleCreatePerson,
+  newTaskPriority,
+  setNewTaskPriority,
+  newTaskStatus,
+  setNewTaskStatus,
+  newTaskDate,
+  setNewTaskDate,
+  newTaskTime,
+  setNewTaskTime,
+  newTaskError,
+  setNewTaskError,
+  isCreatingTask,
+  handleCreateTask,
+  closeNewTaskModal,
+  completedTaskCount,
+  completionRate,
+  dueTodayCount,
+  isNewProjectModalOpen,
+  openNewProjectModal,
+  closeNewProjectModal,
+  newProjectName,
+  setNewProjectName,
+  newProjectTasks,
+  setNewProjectTasks,
+  addNewProjectTask,
+  newProjectPriority,
+  setNewProjectPriority,
+  newProjectDate,
+  setNewProjectDate,
+  newProjectTime,
+  setNewProjectTime,
+  newProjectError,
+  setNewProjectError,
+  isCreatingProject,
+  handleCreateProject,
+}) {
+  const isTeamLead = isTeamLeadUser(user); // Normalizes the active user's role for page-level permissions.
+  const [newPersonFieldErrors, setNewPersonFieldErrors] = useState({ // Stores validation errors for each person field.
+    firstName: false, // Starts with the first-name field valid.
+    lastName: false, // Starts with the last-name field valid.
+    position: false, // Starts with the position field valid.
+  });
+  const [newTaskFieldErrors, setNewTaskFieldErrors] = useState({ // Tracks each required task field separately.
+    title: false, assignee: false, priority: false, date: false, time: false, // Starts the new task form without errors.
+  });
+  const [newProjectFieldErrors, setNewProjectFieldErrors] = useState({ // Tracks required project fields separately.
+    name: false, date: false, time: false, // Starts the new project form without errors.
+  });
+  useEffect(() => { // Clears old field errors whenever the person modal opens.
+    if (isNewPersonModalOpen) { // Resets validation for a fresh person form.
+      setNewPersonFieldErrors({ firstName: false, lastName: false, position: false }); // Removes previous red borders and messages.
+    }
+  }, [isNewPersonModalOpen]); // Runs only when the modal visibility changes.
+  useEffect(() => { // Clears task field errors whenever the task modal opens.
+    if (isNewTaskModalOpen) { // Resets validation for a fresh task form.
+      setNewTaskFieldErrors({ title: false, assignee: false, priority: false, date: false, time: false }); // Removes previous task validation.
+    }
+  }, [isNewTaskModalOpen]); // Runs only when the task modal visibility changes.
+  useEffect(() => { // Clears project field errors whenever the project modal opens.
+    if (isNewProjectModalOpen) { // Resets validation for a fresh project form.
+      setNewProjectFieldErrors({ name: false, date: false, time: false }); // Removes previous project validation.
+    }
+  }, [isNewProjectModalOpen]); // Runs only when the project modal visibility changes.
+  function openNewTaskModal({ status = 'todo', projectId = '', person = '', personLocked = false } = {}) { // Opens the shared task modal with optional board context.
+    setIsNewTaskPersonLocked(personLocked); // Applies the assignee lock only to member-page tasks.
+    setNewTaskTitle(''); // Clears the previous task title.
+    setNewTaskProjectId(projectId == null ? '' : String(projectId)); // Preselects a board project or awaits a selection.
+    setNewTaskPeople(person); // Applies a member-page assignee when provided.
+    setNewTaskPriority('Medium'); // Restores the existing default priority.
+    setNewTaskStatus(status); // Uses the selected board column or the default status.
+    setNewTaskDate(''); // Clears the previous due date.
+    setNewTaskTime(''); // Clears the previous due time.
+    setNewTaskError(''); // Clears any prior submission error.
+    setIsNewTaskModalOpen(true); // Opens the task creation modal.
+  }
+  function handleNewTaskSubmit(event) { // Checks task fields before invoking the API handler.
+    event.preventDefault(); // Uses field-level feedback instead of native browser popups.
+    const parsedDate = parseDayFirstDate(newTaskDate); // Parses the entered due date.
+    const taskErrors = { // Builds individual validation states for the task fields.
+      title: !newTaskTitle.trim(), // Requires a non-blank task title.
+      assignee: !newTaskPeople.trim() || !availablePeople.some((person) => person.toLowerCase() === newTaskPeople.trim().toLowerCase()), // Requires an existing assignee selection.
+      priority: !newTaskPriority.trim(), // Requires a selected priority.
+      date: !parsedDate || isDateBeforeToday(parsedDate), // Requires a valid non-past due date.
+      time: !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(newTaskTime) || newTaskTime === '00:00', // Requires a valid non-midnight due time.
+    };
+    setNewTaskFieldErrors(taskErrors); // Highlights only the invalid task fields.
+    if (Object.values(taskErrors).some(Boolean)) return; // Prevents API submission while any required field is invalid.
+    setNewTaskError(''); // Clears stale request errors before a valid retry.
+    handleCreateTask(event); // Sends the validated task through the existing handler.
+  }
+  function handleNewProjectSubmit(event) { // Checks project fields before invoking the API handler.
+    event.preventDefault(); // Uses field-level feedback instead of native browser popups.
+    const projectErrors = { // Builds individual validation states for project fields.
+      name: !newProjectName.trim(), // Requires a non-blank project name.
+      date: (Boolean(newProjectTime) && !newProjectDate) || (Boolean(newProjectDate) && isDateBeforeToday(newProjectDate)), // Requires a valid date when a time is entered.
+      time: (Boolean(newProjectDate) && !newProjectTime) || (Boolean(newProjectTime) && (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(newProjectTime) || newProjectTime === '00:00')), // Requires a valid time when a date is entered.
+    };
+    setNewProjectFieldErrors(projectErrors); // Highlights only the invalid project fields.
+    if (Object.values(projectErrors).some(Boolean)) return; // Prevents API submission while a required field is invalid.
+    setNewProjectError(''); // Clears stale request errors before a valid retry.
+    handleCreateProject(event); // Sends the validated project through the existing handler.
+  }
+  function handleNewPersonSubmit(event) { // Validates each field before calling the API handler.
+    event.preventDefault(); // Prevents the browser from submitting incomplete values.
+    const firstNameMissing = !newPersonFirstName.trim(); // Checks the first name after trimming whitespace.
+    const lastNameMissing = !newPersonLastName.trim(); // Checks the last name after trimming whitespace.
+    const positionMissing = !newPersonPosition.trim(); // Checks that a real position was selected.
+    setNewPersonFieldErrors({ firstName: firstNameMissing, lastName: lastNameMissing, position: positionMissing }); // Marks only the empty fields invalid.
+    if (firstNameMissing || lastNameMissing || positionMissing) return; // Stops before any API request if a field is empty.
+    setNewPersonError(''); // Clears any previous submission error before retrying.
+    handleCreatePerson(event); // Submits the complete form through the existing handler.
+  }
+  const [isNewTaskPersonLocked, setIsNewTaskPersonLocked] = useState(false);
+  const [isNewProjectPersonLocked, setIsNewProjectPersonLocked] = useState(false);
+  const peoplePicker = (
+    <PeoplePicker
+      id="new-task-people"
+      value={newTaskPeople}
+      people={availablePeople}
+      readOnly={isNewTaskPersonLocked}
+      onChange={(people) => {
+        setNewTaskPeople(people);
+        setNewTaskFieldErrors((errors) => ({ ...errors, assignee: false })); // Clears the assignee error on typing or selection.
+        if (newTaskError) setNewTaskError('');
+      }}
+      required // Requires an existing assignee for task creation.
+      error={newTaskFieldErrors.assignee} // Highlights an empty or invalid assignee.
+      errorMessage={REQUIRED_FIELD_MESSAGE} // Shows the assignee's required-field warning.
+    />
+  );
+  const parsedNewTaskDate = parseDayFirstDate(newTaskDate);
+  const isNewTaskDateInvalid = Boolean(newTaskDate) && !parsedNewTaskDate;
+  const isNewTaskDateBeforeToday = isDateBeforeToday(parsedNewTaskDate);
+  const profileImageInputRef = useRef(null);
+  const [isProfilePanelOpen, setIsProfilePanelOpen] = useState(false);
+  const [selectedTeamPerson, setSelectedTeamPerson] = useState(() => {
+    try {
+      return sessionStorage.getItem('zendoSelectedTeamPerson') || '';
+    } catch {
+      return '';
+    }
+  });
+
+  function updateSelectedTeamPerson(name) {
+    setSelectedTeamPerson(name);
+    try {
+      if (name) sessionStorage.setItem('zendoSelectedTeamPerson', name);
+      else sessionStorage.removeItem('zendoSelectedTeamPerson');
+    } catch {
+      // The selected member still works for this session if storage is unavailable.
+    }
+  }
+
+  const [taskToOpen, setTaskToOpen] = useState(null);
+  const profileImage = user?.profileImage || user?.profile_image || user?.avatar || '';
+  const profileName = user?.name || user?.full_name || user?.email || 'User';
+  const profilePosition = user?.position || '';
+  /*const [profileImage, setProfileImage] = useState(() => {
+    //
+    try {
+      return localStorage.getItem('profileImage') || '';
+    } catch (storageError) {
+      console.error('Profil şəklini oxumaq mümkün olmadı.', storageError);
+      return '';
+    }
+    // * /
+    return '';
+  });
+  const [profileName, setProfileName] = useState(() => {
+    //
+    try {
+      return localStorage.getItem('profileName')?.trim() || 'Esther Howard';
+    } catch (storageError) {
+      console.error('Profil adını oxumaq mümkün olmadı.', storageError);
+      return 'Esther Howard';
+    }
+    // * /
+    return 'Esther Howard';
+  });*/
+  const [isProfileEditing, setIsProfileEditing] = useState(false);
+  const [draftProfileName, setDraftProfileName] = useState(profileName);
+  const [draftProfilePosition, setDraftProfilePosition] = useState(profilePosition); // Keeps the selected profile role while editing.
+  const [profilePositions, setProfilePositions] = useState([]); // Stores roles returned by the positions API.
+  const availableProfilePositions = [...new Set([...TEAM_POSITIONS, ...profilePositions])]; // Combines standard positions with every API-provided position.
+  const [draftProfileImage, setDraftProfileImage] = useState(profileImage); // Keeps the edited photo preview.
+  const [profileImageError, setProfileImageError] = useState('');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const projectGroups = projects.map((project) => ({
+    ...project,
+    tasks: tasks.filter((task) => (
+      String(task.project_id ?? task.project?.id ?? '') === String(project.id)
+      || task.project?.name === project.name
+    )),
+  }));
+  const recentTasks = tasks.slice(0, 3);
+  useEffect(() => { // Loads fresh roles only while the profile drawer is open.
+    if (!isProfilePanelOpen) return undefined; // Skips the request when the drawer is closed.
+    const controller = new AbortController(); // Cancels the request when the drawer closes.
+    fetch('http://127.0.0.1:8000/api/positions', { signal: controller.signal }) // Reads roles from the backend.
+      .then((response) => { if (!response.ok) throw new Error('Could not load positions.'); return response.json(); }) // Rejects failed responses and parses JSON.
+      .then((payload) => { const rows = payload.data || payload.positions || payload; setProfilePositions(Array.isArray(rows) ? rows.map((item) => typeof item === 'string' ? item : item.name || item.position).filter(Boolean) : []); }) // Normalizes API role formats.
+      .catch((error) => { if (error.name !== 'AbortError') setProfilePositions([]); }); // Ignores cancellation and safely handles failures.
+    return () => controller.abort(); // Prevents stale requests after the drawer closes.
+  }, [isProfilePanelOpen]); // Refetches whenever the profile drawer is opened.
+
+  useEffect(() => {
+    if (!isNewProjectModalOpen) return undefined;
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') closeNewProjectModal();
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isNewProjectModalOpen, closeNewProjectModal]);
+
+  function openProfilePanel() {
+    setDraftProfileName(profileName);
+    setDraftProfilePosition(profilePosition);
+    setDraftProfileImage(profileImage);
+    setIsProfileEditing(false);
+    setProfileImageError('');
+    setIsProfilePanelOpen(true);
+  }
+
+  function closeProfilePanel() {
+    setDraftProfileName(profileName);
+    setDraftProfilePosition(profilePosition);
+    setDraftProfileImage(profileImage);
+    setIsProfileEditing(false);
+    setProfileImageError('');
+    setIsProfilePanelOpen(false);
+  }
+
+  function startProfileEditing() {
+    setDraftProfileName(profileName);
+    setDraftProfilePosition(profilePosition);
+    setDraftProfileImage(profileImage);
+    setProfileImageError('');
+    setIsProfileEditing(true);
+  }
+
+  function cancelProfileEditing() {
+    setDraftProfileName(profileName);
+    setDraftProfilePosition(profilePosition);
+    setDraftProfileImage(profileImage);
+    setProfileImageError('');
+    setIsProfileEditing(false);
+  }
+
+  async function saveProfileChanges() {
+    const name = draftProfileName.trim();
+    if (!name) {
+      setProfileImageError('Name is required.');
+      return;
+    }
+
+    setProfileImageError('');
+    setIsSavingProfile(true);
+    try {
+      await onUpdateCurrentUser({ name, position: draftProfilePosition.trim(), profileImage: draftProfileImage });
+      setIsProfileEditing(false);
+    } catch (saveError) {
+      setProfileImageError(saveError.message || 'Could not save your profile. Please try again.');
+    } finally {
+      setIsSavingProfile(false);
+    }
+  }
+
+  function handleProfileImageChange(event) {
+    const [file] = event.target.files || [];
+    event.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setProfileImageError('Şəkil faylı seçin.');
+      return;
+    }
+
+    if (file.size > 1024 * 1024) {
+      setProfileImageError('Şəkil 1 MB və ya daha kiçik olmalıdır.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => setProfileImageError('Şəkli oxumaq mümkün olmadı.');
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        setProfileImageError('Şəkli oxumaq mümkün olmadı.');
+        return;
+      }
+
+      setDraftProfileImage(reader.result);
+      setProfileImageError('');
+    };
+
+    try {
+      reader.readAsDataURL(file);
+    } catch (readError) {
+      setProfileImageError(readError.message || 'Şəkli oxumaq mümkün olmadı.');
+    }
+  }
+
+  function handleTeamMemberUpdate(person, updatedMember) {
+    const updateSucceeded = onUpdateTeamMember?.(person, updatedMember);
+    if (updateSucceeded && typeof updateSucceeded.then === 'function') {
+      return updateSucceeded.then((succeeded) => {
+        if (succeeded !== false) {
+          updateSelectedTeamPerson(
+            [updatedMember.firstName, updatedMember.lastName].filter(Boolean).join(' ')
+          );
+        }
+        return succeeded;
+      });
+    }
+    if (updateSucceeded !== false) {
+      updateSelectedTeamPerson(
+        [updatedMember.firstName, updatedMember.lastName].filter(Boolean).join(' ')
+      );
+    }
+    return updateSucceeded;
+  }
+
+  async function handleTeamMemberDelete(person) {
+    const deletionSucceeded = await onDeleteTeamMember?.(person);
+    if (deletionSucceeded !== false) {
+      updateSelectedTeamPerson('');
+      setCurrentPage('team');
+    }
+    return deletionSucceeded;
+  }
+
+  function openTaskFromPersonalPanel(task) {
+    setTaskToOpen(task);
+    setCurrentPage('projects');
+  }
+
+  return (
+    <>
+      <div className="dashboard">
+        <Sidebar
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          onLogout={onLogout}
+        />
+        
+        {currentPage === 'dashboard' && (
+          <Header
+            className={'header' /* Retains the Dashboard header's original layout. */}
+            searchContent={(
+              <label className="header-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m16 16 4 4" />
+                </svg>
+              </label>
+            )}
+            headerUserClassName={'header-profile' /* Keeps the profile aligned as before. */}
+            profile={{
+              className: 'projects-profile-avatar', // Preserves the existing avatar style.
+              onClick: openProfilePanel, // Opens the existing profile panel.
+              imageSrc: profileImage, // Supplies the signed-in user's photo.
+              name: profileName, // Supplies the signed-in user's name.
+            }}
+          />
+        )}
+            
+        <div className="main-content">
+          {currentPage === 'tasks' ? (
+            <MyTasks
+              tasks={tasks}
+              currentUser={user /* Provides role and ownership data for task delete controls. */}
+              currentUserId={user?.id}
+              onMarkNotificationsRead={handleMarkNotificationsRead}
+              error={tasksError}
+              onOpenProfile={openProfilePanel}
+              profileImage={profileImage}
+              profileName={profileName}
+              profilePosition={profilePosition || 'Team Member'}
+              onOpenTask={(task) => {
+                openTaskFromPersonalPanel(task);
+              }}
+              onNewTask={() => openNewTaskModal() /* Opens the shared required-fields task form. */}
+              onDeleteTask={handleDeleteTask}
+              onUpdateTaskStatus={handleUpdateTaskStatus}
+            />
+          ) : currentPage === 'projects' ? (
+            <Projects
+              tasks={tasks}
+              currentUser={user /* Provides role and ownership data for board delete controls. */}
+              users={teamMembers}
+              projects={projects}
+              currentUserId={user?.id}
+              onMarkNotificationsRead={handleMarkNotificationsRead}
+              error={tasksError || projectsError}
+              taskToOpen={taskToOpen}
+              onTaskOpenHandled={() => setTaskToOpen(null)}
+              onOpenProfile={openProfilePanel}
+              profileImage={profileImage}
+              profileName={profileName}
+              onNewTask={(status, projectId) => openNewTaskModal({ status, projectId }) /* Prefills the active board project and status. */}
+              people={availablePeople}
+              onUpdateTaskStatus={handleUpdateTaskStatus}
+              onDeleteTask={handleDeleteTask}
+              onEditTask={handleEditTask}
+            />
+          ) : currentPage === 'team' ? (
+            <TeamOverview
+              members={teamMembers}
+              tasks={tasks}
+              error={teamProfileError || tasksError}
+              currentUserId={user?.id}
+              onMarkNotificationsRead={handleMarkNotificationsRead}
+              onOpenTask={openTaskFromPersonalPanel}
+              canAddMember={isTeamLead /* Shows member creation only to Team Leads. */}
+              onAddMember={openNewPersonModal}
+              onSelectMember={(person) => {
+                updateSelectedTeamPerson(person);
+                setCurrentPage('team-member');
+              }}
+            />
+          ) : currentPage === 'team-member' ? (
+            <Team
+              person={selectedTeamPerson}
+              currentUser={user /* Provides role and ownership data for member task delete controls. */}
+              members={teamMembers}
+              tasks={tasks}
+              currentUserId={user?.id}
+              onMarkNotificationsRead={handleMarkNotificationsRead}
+              onOpenTask={openTaskFromPersonalPanel}
+              canManageMember={isTeamLead /* Shows member management and delete menus only to Team Leads. */}
+              profileError={teamProfileError || tasksError}
+              onBackToTeam={() => setCurrentPage('team')}
+              onProfileImageChange={onTeamProfileImageChange}
+              onDeleteMember={handleTeamMemberDelete}
+              onUpdateMember={handleTeamMemberUpdate}
+              onEditTask={handleEditTask}
+              onDeleteTask={handleDeleteTask}
+              onNewTask={() => openNewTaskModal({ person: selectedTeamPerson, personLocked: true }) /* Prefills and locks the member assignee. */}
+              onNewProject={() => {
+                setIsNewProjectPersonLocked(true);
+                openNewProjectModal(selectedTeamPerson);
+              }}
+            />
+          ) : (
+            <>
+              <div className="dashboard-content">
+            {(tasksError || projectsError) && (
+              <p className="dashboard-empty-state" role="alert">{tasksError || projectsError}</p>
+            )}
+            <div className="welcome">
+              <h1>Welcome back, <span className="user-name">{user?.name || 'there'}!</span></h1>
+              <p>Here's what's happening with your tasks today.</p>
+            </div>
+            <div className="content-actions">
+              {isTeamLead && ( // Hides manager-only project controls from ordinary users.
+                <button
+                  className="content-button light"
+                  type="button"
+                  onClick={openNewPersonModal}
+                >
+                  <span>+</span> New People
+                </button>
+              )}
+              <button
+                className="content-button dark"
+                type="button"
+                onClick={() => openNewTaskModal() /* Opens a blank task form for an explicit project choice. */}
+              >
+                <span>+</span> New Task
+              </button>
+              {isTeamLead && ( // Restricts project creation to Team Leads.
+                <button
+                  className="content-button light"
+                  type="button"
+                  onClick={() => {
+                    setIsNewProjectPersonLocked(false);
+                    openNewProjectModal();
+                  }}
+                >
+                  <span>+</span> New project
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="content-cards">
+            <div className="content-card">
+              <div className="content-card-heading">
+                <h2>Total Tasks</h2>
+                <span className="content-card-icons" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 2.5 2.5L16 9"/></svg>
+                </span>
+                <h1>{tasks.length}</h1> {/* Shows the current API task count, which decreases after deletion. */}
+              </div>
+              <p>{completedTaskCount} completed</p>
+            </div>
+            
+            <div className="content-card">
+              <div className="content-card-heading">
+                <h2>Active Projects</h2>
+                <span className="content-card-icons" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </span>
+                <h1>{projectGroups.length}</h1>
+              </div>
+              <p>Across all workspaces</p>
+            </div>
+
+            <div className="content-card">
+              <div className="content-card-heading">
+                <h2>Completion Rate</h2>
+                <span className="content-card-icons" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>
+                </span>
+                <h1>{completionRate}%</h1>
+              </div>
+              <div
+                className="progress-bar"
+                role="progressbar"
+                aria-label="Task completion rate"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow={completionRate}
+              >
+                <div className="progress-bar-fill" style={{ width: `${completionRate}%` }}></div>
+              </div>
+            </div>
+
+            <div className="content-card">
+              <div className="content-card-heading">
+                <h2>Due Today</h2>
+                <span className="content-card-icons" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </span>
+                <h1>{dueTodayCount}</h1>
+              </div>
+              <p>Tasks need attention</p>
+            </div>
+          </div>
+
+          <div className="dashboard-sections">
+            <section className="section-card">
+              <div className="section-heading">
+                <h2>Recent Tasks</h2>
+                <p>Your latest task activity</p>
+              </div>
+              {recentTasks.map((task) => {
+                const status = String(task.status || '').toLowerCase();
+                const isDone = ['done', 'complete', 'completed'].includes(status);
+                return (
+                  <div className="task-item" key={task.id}>
+                    <span className={`item-dot ${isDone ? 'green' : 'blue'}`} />
+                    <div className="item-copy">
+                      <h3>{task.title}</h3>
+                      <p>{task.project?.name || 'No project assigned'}</p>
+                    </div>
+                    <div className={`status-badge ${isDone ? 'completed' : 'in-progress'}`}>
+                      {isDone ? 'Completed' : status || 'In Progress'}
+                    </div>
+                  </div>
+                );
+              })}
+              {recentTasks.length === 0 && (
+                <p className="dashboard-empty-state">No tasks yet.</p>
+              )}
+            </section>
+
+            <section className="section-card activeProjects" aria-labelledby="active-projects-heading">
+              <div className="section-heading">
+                <h2 id="active-projects-heading">Active Projects</h2>
+                <p>Your current project overview</p>
+              </div>
+              <div className="active-projects-list">
+                {projectsError && <p className="dashboard-empty-state" role="alert">{projectsError}</p>}
+                {projectGroups.map((project) => {
+                  const inProgressCount = project.tasks.filter((task) => {
+                    const status = String(task.status || '').toLowerCase().replace(/[\s_-]+/g, '-');
+                    return status !== 'done' && status !== 'completed';
+                  }).length;
+                  return (
+                    <div className="project-item" key={project.id ?? project.name}>
+                      <div className="item-copy">
+                        <h3>{project.name}</h3>
+                        <p className="item-meta">Total tasks: {project.tasks.length}</p>
+                        <p className="item-meta">In-progress tasks: {inProgressCount}</p>
+                      </div>
+                      <div className="project-status-wrapper">
+                        <span className="status-badge active">Active</span>
+                      </div>
+                    </div>
+                  );
+                })}
+                {projectGroups.length === 0 && <p className="dashboard-empty-state">No projects yet.</p>}
+              </div>
+            </section>
+          </div>
+            </>
+          )}
+        </div>
+      </div>
+      {isProfilePanelOpen && (
+        <div className="profile-panel-backdrop">
+          <aside
+            className="profile-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label={isProfileEditing ? 'Edit profile' : undefined}
+            aria-labelledby={isProfileEditing ? undefined : 'profile-panel-name'}
+          >
+            <button
+              className="profile-panel-close"
+              type="button"
+              aria-label="Close profile"
+              onClick={closeProfilePanel}
+            >
+              &times;
+            </button>
+            <ProfileAvatar
+              className={`profile-panel-avatar${isProfileEditing ? ' profile-panel-avatar-editable' : ''}`}
+              imageSrc={isProfileEditing ? draftProfileImage : profileImage}
+              name={profileName}
+              onClick={isProfileEditing ? () => profileImageInputRef.current?.click() : undefined}
+              ariaLabel="Change profile photo"
+              showEditOverlay={isProfileEditing}
+            />
+            {isProfileEditing ? (
+              <label className="profile-panel-name-field" htmlFor="profile-panel-name-input">
+                <span>Name</span>
+                <input
+                  id="profile-panel-name-input"
+                  type="text"
+                  value={draftProfileName}
+                  onChange={(event) => {
+                    setDraftProfileName(event.target.value);
+                    if (profileImageError) setProfileImageError('');
+                  }}
+                  aria-invalid={Boolean(profileImageError)}
+                  aria-describedby={profileImageError ? 'profile-panel-error' : undefined}
+                  autoFocus
+                />
+              </label>
+            ) : (
+              <h2 id="profile-panel-name">{profileName}</h2>
+            )}
+            {isProfileEditing ? (
+              <label className="profile-panel-name-field" htmlFor="profile-panel-position-input">
+                <span>Position</span>
+                {/* Dropdown keeps profile positions consistent with backend roles. */}
+                <select
+                  id="profile-panel-position-input"
+                  value={draftProfilePosition}
+                  onChange={(event) => {
+                    setDraftProfilePosition(event.target.value); // Stores the selected role in the profile draft.
+                    if (profileImageError) setProfileImageError(''); // Clears stale save or validation errors.
+                  }}
+                >
+                  {/* Keeps an existing role available if the API no longer returns it. */}
+                  {!profilePositions.includes(draftProfilePosition) && draftProfilePosition && <option value={draftProfilePosition}>{draftProfilePosition}</option>}
+                  {/* Keeps every backend role selectable. */}
+                  {availableProfilePositions.map((position) => <option key={position} value={position}>{position}</option>)} {/* Shows all standard and API-provided positions. */}
+                </select>
+              </label>
+            ) : (
+              <p className="profile-panel-position">{profilePosition || 'Team Member'}</p>
+            )}
+            <input
+              ref={profileImageInputRef}
+              className="profile-panel-image-input"
+              type="file"
+              accept="image/*"
+              aria-label="Choose profile image"
+              onChange={handleProfileImageChange}
+            />
+            {profileImageError && (
+              <p className="profile-panel-error" id="profile-panel-error" role="alert">
+                {profileImageError}
+              </p>
+            )}
+            {isProfileEditing ? (
+              <div className="profile-panel-edit-actions">
+                <button
+                  className="profile-panel-save"
+                  type="button"
+                  onClick={saveProfileChanges}
+                  disabled={isSavingProfile}
+                >
+                  {isSavingProfile ? 'Saving…' : 'Save changes'}
+                </button>
+                <button
+                  className="profile-panel-cancel"
+                  type="button"
+                  onClick={cancelProfileEditing}
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <>
+                <button
+                  className="profile-panel-edit"
+                  type="button"
+                  onClick={startProfileEditing}
+                >
+                  Edit profile
+                </button>
+                <button className="profile-panel-logout" type="button" onClick={onLogout}>
+                  Log out
+                </button>
+              </>
+            )}
+          </aside>
+        </div>
+      )}
+      {isNewProjectModalOpen && (
+        <div className="new-task-modal-backdrop">
+          <section
+            className="new-task-modal new-project-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="new-project-modal-title"
+          >
+            <div className="new-task-modal-heading">
+              <div>
+                <h2 id="new-project-modal-title">Create a new project</h2>
+                <p>Add a project and its tasks to your workspace.</p>
+              </div>
+              <button
+                className="new-task-modal-close"
+                type="button"
+                aria-label="Close"
+                onClick={closeNewProjectModal}
+              >
+                &times;
+              </button>
+            </div>
+            <form noValidate onSubmit={handleNewProjectSubmit}> {/* Validates project fields before the API handler. */}
+              <label htmlFor="new-project-name">Project name</label>
+              <input
+                id="new-project-name"
+                type="text"
+                autoFocus
+                required={true /* Requires a project name before submission. */}
+                value={newProjectName}
+                onChange={(event) => {
+                  setNewProjectName(event.target.value);
+                  setNewProjectFieldErrors((errors) => ({ ...errors, name: false })); // Clears the project-name error while typing.
+                  if (newProjectError) setNewProjectError('');
+                }}
+                aria-invalid={newProjectFieldErrors.name} // Exposes project-name validation state accessibly.
+                aria-describedby={newProjectFieldErrors.name ? 'new-project-name-error' : undefined} // Associates the warning with its input.
+                style={newProjectFieldErrors.name ? { border: '1.5px solid #ef4444' } : undefined} // Highlights an empty project name in red.
+              />
+              {newProjectFieldErrors.name && ( // Shows an error directly below an empty project name.
+                <p className="new-task-modal-error" id="new-project-name-error" role="alert">
+                  {REQUIRED_FIELD_MESSAGE} {/* Explains that project name is required. */}
+                </p>
+              )}
+              <div className="new-project-task-list">
+                {newProjectTasks.map((task, index) => (
+                  <div className="new-project-task-row" key={task.key}>
+                    <label htmlFor={`new-project-task-title-${task.key}`}>
+                      {index === 0 ? 'Task name' : `Task name ${index + 1}`}
+                    </label>
+                    <input
+                      id={`new-project-task-title-${task.key}`}
+                      type="text"
+                      value={task.title}
+                      onChange={(event) => {
+                        setNewProjectTasks((currentTasks) => currentTasks.map((currentTask, taskIndex) => (
+                          currentTask.key === task.key
+                            ? { ...currentTask, title: event.target.value }
+                            : currentTask
+                        )));
+                        if (newProjectError) setNewProjectError('');
+                      }}
+                    />
+                    <div className={`new-project-people-controls${index > 0 ? ' has-remove' : ''}`}>
+                      <div className="new-project-people-field">
+                        <PeoplePicker
+                          id={`new-project-task-people-${task.key}`}
+                          value={task.people}
+                          people={availablePeople}
+                          readOnly={isNewProjectPersonLocked}
+                          onChange={(people) => {
+                            setNewProjectTasks((currentTasks) => currentTasks.map((currentTask) => (
+                              currentTask.key === task.key
+                                ? { ...currentTask, people }
+                                : currentTask
+                            )));
+                            if (newProjectError) setNewProjectError('');
+                          }}
+                        />
+                      </div>
+                      {index > 0 && (
+                        <button
+                          className="new-project-remove-task"
+                          type="button"
+                          aria-label={`Remove task ${index + 1}`}
+                          onClick={() => setNewProjectTasks((currentTasks) => currentTasks.filter(
+                            (currentTask) => currentTask.key !== task.key
+                          ))}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <button
+                className="new-project-add-task"
+                type="button"
+                onClick={() => addNewProjectTask(
+                  isNewProjectPersonLocked ? selectedTeamPerson : ''
+                )}
+              >
+                <span aria-hidden="true">+</span> Add another task
+              </button>
+              <label htmlFor="new-project-priority">Priority</label>
+              <select
+                id="new-project-priority"
+                value={newProjectPriority}
+                onChange={(event) => {
+                  setNewProjectPriority(event.target.value);
+                  if (newProjectError) setNewProjectError('');
+                }}
+              >
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </select>
+              <div className="new-project-datetime">
+                <div>
+                  <label htmlFor="new-project-date">Date</label>
+                  <input
+                    id="new-project-date"
+                    lang="en-GB"
+                    type="date"
+                    className={`task-date-input${isDateBeforeToday(newProjectDate) ? ' date-invalid' : ''}`}
+                    style={newProjectFieldErrors.date ? { border: '1.5px solid #ef4444' } : undefined} // Highlights a missing or invalid project date.
+                    min={getTodayDateInputValue()}
+                    value={newProjectDate}
+                    onChange={(event) => {
+                      setNewProjectDate(event.target.value);
+                      setNewProjectFieldErrors((errors) => ({ ...errors, date: false })); // Clears the date error after entry.
+                      if (newProjectError) setNewProjectError('');
+                    }}
+                    aria-invalid={newProjectFieldErrors.date || isDateBeforeToday(newProjectDate)} // Exposes the project date validation state.
+                    aria-describedby={newProjectFieldErrors.date ? 'new-project-date-required-error' : isDateBeforeToday(newProjectDate) ? 'new-project-date-error' : undefined} // Links date errors to their message.
+                  />
+                  {newProjectFieldErrors.date && !newProjectDate && ( // Shows an error below a missing required project date.
+                    <p className="new-task-modal-error" id="new-project-date-required-error" role="alert">
+                      {REQUIRED_FIELD_MESSAGE} {/* Explains that a date is required when a time is entered. */}
+                    </p>
+                  )}
+                  {isDateBeforeToday(newProjectDate) && (
+                    <span className="task-date-error" id="new-project-date-error">
+                      Please select today or a future date
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="new-project-time">Time</label>
+                  <input
+                    id="new-project-time"
+                    type="text"
+                    value={newProjectTime}
+                    placeholder="HH:MM"
+                    inputMode="numeric"
+                    maxLength={5}
+                    style={newProjectFieldErrors.time ? { border: '1.5px solid #ef4444' } : undefined} // Highlights a missing or invalid project time.
+                    onChange={(event) => {
+                      const digits = event.target.value.replace(/\D/g, '').slice(0, 4);
+                      const formattedTime = digits.length > 2
+                        ? `${digits.slice(0, 2)}:${digits.slice(2)}`
+                        : digits.length === 2
+                          ? `${digits}:`
+                          : digits;
+                      setNewProjectTime(formattedTime);
+                      setNewProjectFieldErrors((errors) => ({ ...errors, time: false })); // Clears the time error after entry.
+                      if (newProjectError) setNewProjectError('');
+                    }}
+                    aria-invalid={newProjectFieldErrors.time} // Exposes project time validation state accessibly.
+                    aria-describedby={newProjectFieldErrors.time ? 'new-project-time-error' : undefined} // Links the time warning to its input.
+                  />
+                  {newProjectFieldErrors.time && ( // Shows an error directly below a missing or invalid time.
+                    <p className="new-task-modal-error" id="new-project-time-error" role="alert">
+                      {REQUIRED_FIELD_MESSAGE} {/* Explains that the project time is required with a date. */}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {newProjectError && (
+                <p className="new-task-modal-error" id="new-project-error" role="alert">
+                  {newProjectError}
+                </p>
+              )}
+              <div className="new-task-modal-actions">
+                <button
+                  type="button"
+                  className="new-task-cancel"
+                  onClick={closeNewProjectModal}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="new-task-submit"
+                  disabled={isCreatingProject}
+                >
+                  {isCreatingProject ? 'Creating...' : 'Create project'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+      {isNewTaskModalOpen && (
+        <div className="new-task-modal-backdrop">
+          <section
+            className="new-task-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="new-task-modal-title"
+          >
+            <div className="new-task-modal-heading">
+              <div>
+                <h2 id="new-task-modal-title">Create a new task</h2>
+                <p>Add a task to your workspace.</p>
+              </div>
+              <button
+                className="new-task-modal-close"
+                type="button"
+                aria-label="Close"
+                onClick={closeNewTaskModal}
+              >
+                &times;
+              </button>
+            </div>
+            <form noValidate onSubmit={handleNewTaskSubmit}> {/* Validates every task field before the API handler. */}
+              <label htmlFor="new-task-title">Task title</label>
+              <input
+                id="new-task-title"
+                type="text"
+                autoFocus
+                required={true /* Requires a task title before submission. */}
+                value={newTaskTitle}
+                onChange={(event) => {
+                  setNewTaskTitle(event.target.value);
+                  setNewTaskFieldErrors((errors) => ({ ...errors, title: false })); // Clears the title error while typing.
+                  if (newTaskError) setNewTaskError('');
+                }}
+                placeholder="Enter task title"
+                aria-invalid={newTaskFieldErrors.title} // Exposes task-title validation state accessibly.
+                aria-describedby={newTaskFieldErrors.title ? 'new-task-title-error' : undefined} // Links the title warning to its input.
+                style={newTaskFieldErrors.title ? { border: '1.5px solid #ef4444' } : undefined} // Highlights an empty task title in red.
+              />
+              {newTaskFieldErrors.title && ( // Shows an error directly below an empty task title.
+                <p className="new-task-modal-error" id="new-task-title-error" role="alert">
+                  {REQUIRED_FIELD_MESSAGE} {/* Explains that task title is required. */}
+                </p>
+              )}
+              {peoplePicker}
+              <label htmlFor="new-task-priority">Priority</label>
+              <select
+                id="new-task-priority"
+                required={true /* Requires a selected task priority. */}
+                value={newTaskPriority}
+                onChange={(event) => {
+                  setNewTaskPriority(event.target.value);
+                  setNewTaskFieldErrors((errors) => ({ ...errors, priority: false })); // Clears the priority error after selection.
+                }}
+                aria-invalid={newTaskFieldErrors.priority} // Exposes priority validation state accessibly.
+                aria-describedby={newTaskFieldErrors.priority ? 'new-task-priority-error' : undefined} // Links the priority warning to its selector.
+                style={newTaskFieldErrors.priority ? { border: '1.5px solid #ef4444' } : undefined} // Highlights an empty priority in red.
+              >
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </select>
+              {newTaskFieldErrors.priority && ( // Shows an error directly below a missing priority.
+                <p className="new-task-modal-error" id="new-task-priority-error" role="alert">
+                  {REQUIRED_FIELD_MESSAGE} {/* Explains that priority is required. */}
+                </p>
+              )}
+              <div className="task-date-time-fields">
+                <div>
+                  <label htmlFor="new-task-date">Date</label>
+                  <input
+                    id="new-task-date"
+                    className={`task-date-input${isNewTaskDateInvalid || isNewTaskDateBeforeToday ? ' date-invalid' : ''}`}
+                    type="text"
+                    required={true /* Requires a due date for task creation. */}
+                    value={newTaskDate}
+                    onChange={(event) => {
+                      const formattedDate = formatDayFirstDateInput(event.target.value);
+                      const parsedDate = parseDayFirstDate(formattedDate);
+                      if (parsedDate && isDateBeforeToday(parsedDate)) {
+                        const today = getTodayDateInputValue();
+                        setNewTaskDate(`${today.slice(8, 10)}/${today.slice(5, 7)}/${today.slice(0, 4)}`);
+                        setNewTaskFieldErrors((errors) => ({ ...errors, date: false })); // Clears the date error when correcting a past date.
+                        setNewTaskError('Past dates are not allowed. The date was changed to today.');
+                        return;
+                      }
+                      setNewTaskDate(formattedDate);
+                      setNewTaskFieldErrors((errors) => ({ ...errors, date: false })); // Clears the date error while typing.
+                      if (newTaskError) setNewTaskError('');
+                    }}
+                    placeholder="DD/MM/YYYY"
+                    inputMode="numeric"
+                    maxLength={10}
+                    aria-invalid={newTaskFieldErrors.date || isNewTaskDateInvalid || isNewTaskDateBeforeToday} // Exposes due-date validation state.
+                    aria-describedby={newTaskFieldErrors.date ? 'new-task-required-date-error' : isNewTaskDateInvalid || isNewTaskDateBeforeToday ? 'new-task-date-error' : undefined} // Links date errors to their message.
+                    style={newTaskFieldErrors.date ? { border: '1.5px solid #ef4444' } : undefined} // Highlights an empty or invalid due date in red.
+                  />
+                  {newTaskFieldErrors.date && !newTaskDate.trim() && ( // Shows an error directly below a missing due date.
+                    <p className="new-task-modal-error" id="new-task-required-date-error" role="alert">
+                      {REQUIRED_FIELD_MESSAGE} {/* Explains that due date is required. */}
+                    </p>
+                  )}
+                  {(isNewTaskDateInvalid || isNewTaskDateBeforeToday) && (
+                    <span className="task-date-error" id="new-task-date-error">
+                      {isNewTaskDateInvalid
+                        ? 'Enter a valid date as DD/MM/YYYY'
+                        : 'Please select today or a future date'}
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="new-task-time">Time</label>
+                  <input
+                    id="new-task-time"
+                    type="text"
+                    required={true /* Requires a time alongside the due date. */}
+                    value={newTaskTime}
+                    onChange={(event) => {
+                      const digits = event.target.value.replace(/\D/g, '').slice(0, 4);
+                      const formattedTime = digits.length > 2
+                        ? `${digits.slice(0, 2)}:${digits.slice(2)}`
+                        : digits.length === 2
+                          ? `${digits}:`
+                          : digits;
+                      setNewTaskTime(formattedTime);
+                      setNewTaskFieldErrors((errors) => ({ ...errors, time: false })); // Clears the time error while typing.
+                      if (newTaskError) setNewTaskError('');
+                    }}
+                    placeholder="HH:MM"
+                    inputMode="numeric"
+                    maxLength={5}
+                    aria-invalid={newTaskFieldErrors.time} // Exposes due-time validation state accessibly.
+                    aria-describedby={newTaskFieldErrors.time ? 'new-task-time-error' : undefined} // Links the time warning to its input.
+                    style={newTaskFieldErrors.time ? { border: '1.5px solid #ef4444' } : undefined} // Highlights a missing or invalid due time in red.
+                  />
+                  {newTaskFieldErrors.time && ( // Shows an error directly below a missing or invalid due time.
+                    <p className="new-task-modal-error" id="new-task-time-error" role="alert">
+                      {REQUIRED_FIELD_MESSAGE} {/* Explains that due time is required. */}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {newTaskError && (
+                <p className="new-task-modal-error" id="new-task-error" role="alert">
+                  {newTaskError}
+                </p>
+              )}
+              <div className="new-task-modal-actions">
+                <button
+                  type="button"
+                  className="new-task-cancel"
+                  onClick={closeNewTaskModal}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="new-task-submit"
+                  disabled={isCreatingTask}
+                >
+                  {isCreatingTask ? 'Creating...' : 'Create task'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+      {isNewPersonModalOpen && (
+        <div className="new-task-modal-backdrop">
+          <section
+            className="new-task-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="new-person-modal-title"
+          >
+            <div className="new-task-modal-heading">
+              <div>
+                <h2 id="new-person-modal-title">Add a new person</h2>
+                <p>Add a person to the available task assignees.</p>
+              </div>
+              <button
+                className="new-task-modal-close"
+                type="button"
+                aria-label="Close"
+                onClick={closeNewPersonModal}
+              >
+                &times;
+              </button>
+            </div>
+            <form noValidate onSubmit={handleNewPersonSubmit}> {/* Uses per-field validation before the shared submit handler. */}
+              <label htmlFor="new-person-first-name">First name</label>
+              <input
+                id="new-person-first-name"
+                type="text"
+                autoFocus
+                required={true /* Prevents submitting without a first name. */}
+                value={newPersonFirstName}
+                onChange={(event) => {
+                  setNewPersonFirstName(event.target.value);
+                  setNewPersonFieldErrors((errors) => ({ ...errors, firstName: false })); // Clears the first-name error while typing.
+                  if (newPersonError) setNewPersonError('');
+                }}
+                aria-invalid={newPersonFieldErrors.firstName} // Exposes first-name validation state accessibly.
+                aria-describedby={newPersonFieldErrors.firstName ? 'new-person-first-name-error' : undefined} // Links the first-name warning to its input.
+                style={newPersonFieldErrors.firstName ? { border: '1.5px solid #ef4444' } : undefined} // Colors an empty first-name border red.
+              />
+              {newPersonFieldErrors.firstName && ( // Shows an error directly below an empty first name.
+                <p className="new-task-modal-error" id="new-person-first-name-error" role="alert">
+                  Bu xana mütləq doldurulmalıdır {/* Explains that first name is required. */}
+                </p>
+              )}
+              <label htmlFor="new-person-last-name">Last name</label>
+              <input
+                id="new-person-last-name"
+                type="text"
+                required={true /* Prevents submitting without a last name. */}
+                value={newPersonLastName}
+                onChange={(event) => {
+                  setNewPersonLastName(event.target.value);
+                  setNewPersonFieldErrors((errors) => ({ ...errors, lastName: false })); // Clears the last-name error while typing.
+                  if (newPersonError) setNewPersonError('');
+                }}
+                aria-invalid={newPersonFieldErrors.lastName} // Exposes last-name validation state accessibly.
+                aria-describedby={newPersonFieldErrors.lastName ? 'new-person-last-name-error' : undefined} // Links the last-name warning to its input.
+                style={newPersonFieldErrors.lastName ? { border: '1.5px solid #ef4444' } : undefined} // Colors an empty last-name border red.
+              />
+              {newPersonFieldErrors.lastName && ( // Shows an error directly below an empty last name.
+                <p className="new-task-modal-error" id="new-person-last-name-error" role="alert">
+                  Bu xana mütləq doldurulmalıdır {/* Explains that last name is required. */}
+                </p>
+              )}
+              <label htmlFor="new-person-position">Position</label>
+              <select
+                id="new-person-position"
+                required={true /* Requires a non-empty position selection. */}
+                value={newPersonPosition}
+                onChange={(event) => {
+                  setNewPersonPosition(event.target.value);
+                  setNewPersonFieldErrors((errors) => ({ ...errors, position: false })); // Clears the position error after a selection.
+                  if (newPersonError) setNewPersonError('');
+                }}
+                aria-invalid={newPersonFieldErrors.position} // Exposes position validation state accessibly.
+                aria-describedby={newPersonFieldErrors.position ? 'new-person-position-error' : undefined} // Links the position warning to its selector.
+                style={newPersonFieldErrors.position ? { border: '1.5px solid #ef4444' } : undefined} // Colors an unselected position border red.
+              >
+                <option value="">Select position</option>
+                {TEAM_POSITIONS.map((position) => (
+                  <option key={position} value={position}>{position}</option>
+                ))}
+              </select>
+              {newPersonFieldErrors.position && ( // Shows an error directly below an unselected position.
+                <p className="new-task-modal-error" id="new-person-position-error" role="alert">
+                  Zəhmət olmasa vəzifə seçin {/* Asks the user to select a position. */}
+                </p>
+              )}
+              {newPersonError && ( // Shows duplicate-person or API submission errors.
+                <p className="new-task-modal-error" id="new-person-error" role="alert">
+                  {newPersonError} {/* Displays the existing submission error. */}
+                </p>
+              )}
+              <div className="new-task-modal-actions">
+                <button
+                  type="button"
+                  className="new-task-cancel"
+                  onClick={closeNewPersonModal}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="new-task-submit"
+                  disabled={isCreatingPerson} // Disables the button only while a valid request is running.
+                >
+                  {isCreatingPerson ? 'Adding...' : 'Add person'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}

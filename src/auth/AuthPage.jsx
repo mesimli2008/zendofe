@@ -1,0 +1,161 @@
+import { useEffect, useState } from 'react';
+import './auth.css';
+
+const API_URL = 'http://127.0.0.1:8000/api';
+
+async function submitAuth(path, values) {
+  const response = await fetch(`${API_URL}/${path}`, {
+    method: 'POST', // Sends both login and signup submissions as POST requests.
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, // Declares JSON request and response data.
+    body: JSON.stringify(values), // Encodes the form values for the API.
+  });
+  let payload = {};
+  try {
+    payload = await response.json();
+  } catch {
+    // An empty response is valid for APIs that return the submitted profile separately.
+  }
+  if (!response.ok) {
+    const message = payload.message || payload.error || 'Could not complete your request. Please check your details and try again.';
+    throw new Error(message);
+  }
+  const data = payload.data || payload;
+  const user = data.user || data;
+  return { ...user, token: data.token || payload.token };
+}
+
+export default function AuthPage({ onAuthenticated }) {
+  const [mode, setMode] = useState('login');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [position, setPosition] = useState(''); // Starts unset so the first API role can become the default.
+  const [positions, setPositions] = useState([]); // Stores the roles returned by the positions endpoint.
+  const [positionsLoading, setPositionsLoading] = useState(false); // Tracks the roles request while Sign Up is open.
+  const [positionsError, setPositionsError] = useState(''); // Shows role-loading failures in the form.
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const isSignup = mode === 'signup';
+
+  useEffect(() => { // Loads the available roles whenever the Sign Up page opens.
+    if (!isSignup) return undefined; // Avoids requesting signup data from the login page.
+
+    const controller = new AbortController(); // Cancels the request when the user leaves Sign Up.
+    setPositionsLoading(true); // Keeps submission disabled until roles are available.
+    setPositionsError(''); // Clears an earlier request error before retrying.
+    fetch(`${API_URL}/positions`, { signal: controller.signal }) // Requests the current roles from the API.
+      .then((response) => { // Checks the HTTP response before reading its body.
+        if (!response.ok) throw new Error('Could not load positions.');
+        return response.json(); // Parses the role list returned by the server.
+      })
+      .then((payload) => { // Normalizes supported API response shapes into role names.
+        const rows = payload.data || payload.positions || payload;
+        if (!Array.isArray(rows)) throw new Error('The positions response is invalid.');
+        const availablePositions = [...new Set(rows
+          .map((item) => (typeof item === 'string' ? item : item.name || item.position))
+          .filter((name) => typeof name === 'string' && name.trim())
+          .map((name) => name.trim()))];
+        setPositions(availablePositions); // Updates the options shown in the select.
+        setPosition((currentPosition) => ( // Preserves an existing choice or defaults to the first role.
+          availablePositions.includes(currentPosition) ? currentPosition : availablePositions[0] || ''
+        ));
+        setPositionsLoading(false); // Enables submission after the role list has loaded.
+      })
+      .catch((positionsFetchError) => { // Reports request or response errors to the user.
+        if (positionsFetchError.name !== 'AbortError') {
+          setPositionsError(positionsFetchError.message || 'Could not load positions.');
+          setPositionsLoading(false);
+        }
+      });
+
+    return () => controller.abort(); // Prevents stale updates after leaving the signup page.
+  }, [isSignup]);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      const values = isSignup
+        ? { name: fullName.trim(), full_name: fullName.trim(), email: email.trim(), position, password }
+        : { email: email.trim(), password };
+      const authPath = isSignup ? 'register' : 'login'; // Sends signup data to /register and login data to /login.
+      const result = await submitAuth(authPath, values); // Submits the form to the selected API endpoint.
+      const name = result.name || result.full_name || result.fullName || fullName.trim() || email.trim();
+      onAuthenticated({ ...result, name, email: result.email || email.trim(), position: result.position || position });
+    } catch (authError) {
+      setError(authError.message || 'Something went wrong. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function switchMode(nextMode) {
+    setMode(nextMode);
+    setError('');
+  }
+
+  return (
+    <main className="auth-page">
+      <section className="auth-card" aria-labelledby="auth-title">
+        <div className="auth-brand" aria-label="zendo">
+          <span className="auth-brand-mark">Z</span><span>zendo</span>
+        </div>
+        <h1 id="auth-title">{isSignup ? 'Create your account' : 'Welcome back'}</h1>
+        <p className="auth-subtitle">{isSignup ? 'Get started with your team workspace.' : 'Log in to continue to your workspace.'}</p>
+        <form className="auth-form" onSubmit={handleSubmit}>
+          {isSignup && <>
+            <label htmlFor="auth-name">Full Name</label>
+            <input id="auth-name" autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} required />
+          </>}
+          <label htmlFor="auth-email">Email</label>
+          <input id="auth-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          {isSignup && <>
+            <label htmlFor="auth-position">Position</label>
+            {/* Uses API roles instead of a hard-coded list of options. */}
+            <select
+              id="auth-position"
+              value={position}
+              onChange={(event) => setPosition(event.target.value)}
+              disabled={positionsLoading || positions.length === 0}
+              required
+            >
+              {/* Shows progress while the role list is being fetched. */}
+              {positionsLoading && <option value="">Loading positions...</option>}
+              {/* Explains when the API returned an empty role list. */}
+              {!positionsLoading && positions.length === 0 && (
+                <option value="">No positions available</option>
+              )}
+              {/* Adds each available API role as a selectable option. */}
+              {positions.map((availablePosition) => (
+                <option key={availablePosition} value={availablePosition}>{availablePosition}</option>
+              ))}
+            </select>
+            {/* Makes role-loading errors visible instead of silently hiding them. */}
+            {positionsError && <p className="auth-error" role="alert">{positionsError}</p>}
+          </>}
+          <label htmlFor="auth-password">Password</label>
+          <div className="auth-password-field">
+            <input id="auth-password" type={showPassword ? 'text' : 'password'} autoComplete={isSignup ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} required />
+            <button type="button" className="auth-password-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'} title={showPassword ? 'Hide password' : 'Show password'}>
+              {showPassword ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.9 10.9 0 0112 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.1-2.3 3.1M6.2 6.2C3.9 7.6 2.8 9.7 2.5 12c1 2.5 4.5 7 9.5 7 1 0 2-.2 2.9-.5" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></svg>}
+            </button>
+          </div>
+          {error && <p className="auth-error" role="alert">{error}</p>}
+          <button
+            className="auth-submit"
+            type="submit"
+            disabled={submitting || (isSignup && (positionsLoading || positions.length === 0))}
+          >
+            {submitting ? 'Please wait…' : isSignup ? 'Sign Up' : 'Log In'}
+          </button>
+        </form>
+        <p className="auth-switch">
+          {isSignup ? 'Already have an account? ' : "Don't have an account? "}
+          <button type="button" onClick={() => switchMode(isSignup ? 'login' : 'signup')}>{isSignup ? 'Log in' : 'Sign up'}</button>
+        </p>
+      </section>
+    </main>
+  );
+}
