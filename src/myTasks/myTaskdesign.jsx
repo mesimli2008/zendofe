@@ -2,6 +2,7 @@ import { useState } from 'react';
 import TaskTable from './TaskTable';
 import Header from '../components/Header'; // Reuses the shared header and profile controls.
 import { isTaskOwner, isTeamLeadUser } from './taskPermissions'; // Reuses the table's task-change permission rules.
+import { API_BASE_URL } from '../apiConfig';
 
 export default function MyTasksDesign({
   tasks,
@@ -57,7 +58,7 @@ export default function MyTasksDesign({
       return; // Stops before sending an unauthorized request.
     }
     try { // Handles failed HTTP and network requests visibly.
-      const response = await fetch(`http://127.0.0.1:8000/api/tasks/${task.id}`, { // Sends directly to the task resource.
+      const response = await fetch(`${API_BASE_URL}/tasks/${task.id}`, { // Sends directly to the task resource.
         method: 'PUT', // Uses the requested update method.
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-User-Id': String(currentUser?.id || '') }, // Sends JSON headers and the active user's id.
         body: JSON.stringify({ status: newStatus }), // Sends only the new task status.
