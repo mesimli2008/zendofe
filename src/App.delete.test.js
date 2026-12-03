@@ -471,7 +471,7 @@ test('new tasks display their assigned person and details', async () => {
   const [postUrl, postOptions] = global.fetch.mock.calls.find(([, options]) => (
     options && options.method === 'POST'
   ));
-  expect(postUrl).toBe('http://127.0.0.1:8000/api/tasks');
+  expect(postUrl).toBe('https://railway.app/api/tasks');
   expect(postOptions.headers).toEqual({ 'Content-Type': 'application/json' });
   expect(JSON.parse(postOptions.body)).toEqual({
     title: 'New task',
@@ -540,7 +540,7 @@ test('new people are available in task creation and project task editors', async
     && options.headers && options.headers['Content-Type'] === 'application/json'
     && JSON.parse(options.body).firstName === 'Taylor'
   ));
-  expect(peoplePost[0]).toBe('http://127.0.0.1:8000/api/users');
+  expect(peoplePost[0]).toBe('https://railway.app/api/users');
   expect(JSON.parse(peoplePost[1].body)).toEqual({
     firstName: 'Taylor',
     lastName: 'Reed',

@@ -12,7 +12,7 @@ import {
 } from './api';
 
 const originalFetch = global.fetch;
-const API_BASE_URL = 'http://127.0.0.1:8000/api';
+const API_BASE_URL = 'https://railway.app/api';
 
 beforeEach(() => {
   global.fetch = jest.fn().mockResolvedValue({
