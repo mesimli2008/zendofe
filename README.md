@@ -2,7 +2,7 @@
 
 ## Laravel API
 
-The frontend uses `https://railway.app/api` for all API requests. Set `REACT_APP_API_URL` to override the API base URL.
+The frontend uses `https://railway.app/api` for all API requests.
 
 - Tasks: `GET/POST /tasks`, `PUT/DELETE /tasks/{id}`
 - Projects: `GET/POST /projects`
