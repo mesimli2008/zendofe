@@ -1,11 +1,34 @@
 import { API_BASE_URL } from './apiConfig';
 
+function getStoredAuthToken() {
+  const directToken = localStorage.getItem('token') || localStorage.getItem('access_token');
+  if (directToken) return directToken;
+
+  for (const storageKey of ['zendoUser', 'user']) {
+    try {
+      const storedUser = JSON.parse(localStorage.getItem(storageKey) || 'null');
+      const token = storedUser?.token || storedUser?.access_token;
+      if (token) return token;
+    } catch {
+      // Ignore malformed cached user data and try the next supported storage key.
+    }
+  }
+
+  return '';
+}
+
+export function getAuthHeaders(token) {
+  const authToken = token || getStoredAuthToken();
+  return authToken ? { Authorization: `Bearer ${authToken}` } : {};
+}
+
 async function request(path, options = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     headers: {
       Accept: 'application/json',
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...getAuthHeaders(),
       ...options.headers,
     },
   });
@@ -108,7 +131,7 @@ export async function getUsers({ signal, search, position } = {}) { // Accepts o
 export async function createUser(user, token) {
   return getResource(await request('/users', {
     method: 'POST',
-    ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+    headers: getAuthHeaders(token),
     body: JSON.stringify(user),
   }), 'user');
 }

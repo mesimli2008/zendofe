@@ -15,6 +15,7 @@ const originalFetch = global.fetch;
 const API_BASE_URL = 'http://127.0.0.1:8000/api';
 
 beforeEach(() => {
+  ['token', 'access_token', 'zendoUser', 'user'].forEach((key) => localStorage.removeItem(key));
   global.fetch = jest.fn().mockResolvedValue({
     ok: true,
     status: 200,
@@ -176,4 +177,47 @@ test('sends the active user id with user delete requests', async () => { // Veri
   global.fetch.mockResolvedValueOnce({ ok: true, status: 204 }); // Returns successful deletion.
   await deleteUser(23, 7); // Deletes a user as the current Team Lead.
   expect(global.fetch).toHaveBeenCalledWith(`${API_BASE_URL}/users/23`, expect.objectContaining({ method: 'DELETE', headers: expect.objectContaining({ 'X-User-Id': '7' }) })); // Confirms the identity header.
+});
+
+test('adds the stored token to task delete requests', async () => {
+  localStorage.setItem('zendoUser', JSON.stringify({ token: 'session-token' }));
+
+  await deleteTask(12, 7);
+
+  expect(global.fetch).toHaveBeenCalledWith(
+    `${API_BASE_URL}/tasks/12`,
+    expect.objectContaining({
+      method: 'DELETE',
+      headers: expect.objectContaining({
+        'X-User-Id': '7',
+        Authorization: 'Bearer session-token',
+      }),
+    })
+  );
+});
+
+test('uses access_token storage when no top-level token exists', async () => {
+  localStorage.setItem('access_token', 'access-token-value');
+
+  await getTasks();
+
+  expect(global.fetch).toHaveBeenCalledWith(
+    `${API_BASE_URL}/tasks`,
+    expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: 'Bearer access-token-value' }),
+    })
+  );
+});
+
+test('adds the stored token to other resource requests', async () => {
+  localStorage.setItem('token', 'top-level-token');
+
+  await getProjects();
+
+  expect(global.fetch).toHaveBeenCalledWith(
+    `${API_BASE_URL}/projects`,
+    expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: 'Bearer top-level-token' }),
+    })
+  );
 });

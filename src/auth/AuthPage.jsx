@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { API_BASE_URL } from '../apiConfig';
+import { getAuthHeaders } from '../api';
 import './auth.css';
 
 async function submitAuth(path, values) {
   const response = await fetch(`${API_BASE_URL}/${path}`, {
     method: 'POST', // Sends both login and signup submissions as POST requests.
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, // Declares JSON request and response data.
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...getAuthHeaders() }, // Adds the active session token when available.
     body: JSON.stringify(values), // Encodes the form values for the API.
   });
   let payload = {};
@@ -51,7 +52,7 @@ export default function AuthPage({ onAuthenticated }) {
     const controller = new AbortController(); // Cancels the request when the user leaves Sign Up.
     setPositionsLoading(true); // Keeps submission disabled until roles are available.
     setPositionsError(''); // Clears an earlier request error before retrying.
-    fetch(`${API_BASE_URL}/positions`, { signal: controller.signal }) // Requests the current roles from the API.
+    fetch(`${API_BASE_URL}/positions`, { signal: controller.signal, headers: { Accept: 'application/json', ...getAuthHeaders() } }) // Requests roles with the active session token.
       .then((response) => { // Checks the HTTP response before reading its body.
         if (!response.ok) throw new Error('Could not load positions.');
         return response.json(); // Parses the role list returned by the server.

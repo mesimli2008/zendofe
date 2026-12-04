@@ -10,6 +10,7 @@ import Sidebar from '../sidebar/sidebar';
 import { TEAM_POSITIONS } from '../sidebar/constants';
 import { isTeamLeadUser } from '../myTasks/taskPermissions'; // Reuses the role check for all manager-only controls.
 import { API_BASE_URL } from '../apiConfig';
+import { getAuthHeaders } from '../api';
 import {
   formatDayFirstDateInput,
   getTodayDateInputValue,
@@ -261,7 +262,7 @@ export default function DashboardDesign({
   useEffect(() => { // Loads fresh roles only while the profile drawer is open.
     if (!isProfilePanelOpen) return undefined; // Skips the request when the drawer is closed.
     const controller = new AbortController(); // Cancels the request when the drawer closes.
-    fetch(`${API_BASE_URL}/positions`, { signal: controller.signal }) // Reads roles from the backend.
+    fetch(`${API_BASE_URL}/positions`, { signal: controller.signal, headers: { Accept: 'application/json', ...getAuthHeaders() } }) // Reads roles with the active session token.
       .then((response) => { if (!response.ok) throw new Error('Could not load positions.'); return response.json(); }) // Rejects failed responses and parses JSON.
       .then((payload) => { const rows = payload.data || payload.positions || payload; setProfilePositions(Array.isArray(rows) ? rows.map((item) => typeof item === 'string' ? item : item.name || item.position).filter(Boolean) : []); }) // Normalizes API role formats.
       .catch((error) => { if (error.name !== 'AbortError') setProfilePositions([]); }); // Ignores cancellation and safely handles failures.

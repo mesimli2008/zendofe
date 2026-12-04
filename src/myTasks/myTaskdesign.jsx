@@ -3,6 +3,7 @@ import TaskTable from './TaskTable';
 import Header from '../components/Header'; // Reuses the shared header and profile controls.
 import { isTaskOwner, isTeamLeadUser } from './taskPermissions'; // Reuses the table's task-change permission rules.
 import { API_BASE_URL } from '../apiConfig';
+import { getAuthHeaders } from '../api';
 
 export default function MyTasksDesign({
   tasks,
@@ -60,7 +61,7 @@ export default function MyTasksDesign({
     try { // Handles failed HTTP and network requests visibly.
       const response = await fetch(`${API_BASE_URL}/tasks/${task.id}`, { // Sends directly to the task resource.
         method: 'PUT', // Uses the requested update method.
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-User-Id': String(currentUser?.id || '') }, // Sends JSON headers and the active user's id.
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-User-Id': String(currentUser?.id || ''), ...getAuthHeaders() }, // Sends JSON headers, the active user's id, and session token.
         body: JSON.stringify({ status: newStatus }), // Sends only the new task status.
       });
       if (!response.ok) throw new Error(`Status dəyişdirilə bilmədi (${response.status}).`); // Reports non-success backend responses.

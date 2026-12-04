@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { API_BASE_URL } from '../apiConfig';
+import { getAuthHeaders } from '../api';
 import './auth.css';
 
 export default function SetPasswordPage({ onAuthenticated }) {
@@ -25,7 +26,7 @@ export default function SetPasswordPage({ onAuthenticated }) {
     try {
       const response = await fetch(`${API_BASE_URL}/set-password`, {
         method: 'POST',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({
           token: inviteToken,
           email: inviteEmail,
