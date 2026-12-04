@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import Dashboard from './dashboard';
 
-const API_BASE_URL = 'https://railway.app/api';
+const API_BASE_URL = 'http://127.0.0.1:8000/api';
 const originalFetch = global.fetch;
 
 afterEach(() => {

@@ -2,11 +2,13 @@
 
 ## Laravel API
 
-The frontend uses `https://railway.app/api` for all API requests.
+The frontend selects its API automatically: `http://127.0.0.1:8000/api` on `localhost` or `127.0.0.1`, and `https://laravel-production-dcb79538.up.railway.app/api` on deployed hosts such as Vercel.
 
 - Tasks: `GET/POST /tasks`, `PUT/DELETE /tasks/{id}`
 - Projects: `GET/POST /projects`
 - Users: `GET/POST /users`
+- Authentication: `POST /login` returns a token for valid credentials; `POST /register` sends an email code, verified by `POST /verify-otp`.
+- Password reset: `POST /forgot-password` sends a code; `POST /reset-password` accepts the email, code, and new password.
 
 Start the Laravel API on that address and allow the frontend origin through Laravel CORS settings.
 
