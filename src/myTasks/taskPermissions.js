@@ -1,5 +1,7 @@
 export function isTeamLeadUser(currentUser) { // Shares the project-wide Team Lead permission check.
-  const isTeamLead = currentUser?.position?.toLowerCase().trim() === 'team lead'; // Normalizes role casing and surrounding spaces.
+  const role = String(currentUser?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_'); // Normalizes the API role value.
+  if (role) return role === 'team_lead'; // Treats an explicit role as authoritative over the legacy position field.
+  const isTeamLead = currentUser?.position?.toLowerCase().trim() === 'team lead'; // Supports existing sessions without a role field.
   return isTeamLead; // Returns the role check used by every delete control.
 }
 

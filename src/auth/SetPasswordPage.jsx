@@ -1,0 +1,100 @@
+import { useState } from 'react';
+import { API_BASE_URL } from '../apiConfig';
+import './auth.css';
+
+export default function SetPasswordPage({ onAuthenticated }) {
+  const inviteParams = new URLSearchParams(window.location.search);
+  const inviteToken = inviteParams.get('token') || '';
+  const inviteEmail = inviteParams.get('email') || '';
+  const [password, setPassword] = useState('');
+  const [passwordConfirmation, setPasswordConfirmation] = useState('');
+  const [error, setError] = useState(
+    inviteToken && inviteEmail ? '' : 'Dəvət linki yanlışdır və ya tələb olunan məlumatlar yoxdur.'
+  );
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError('');
+    if (password !== passwordConfirmation) {
+      setError('Parollar uyğun gəlmir.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/set-password`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: inviteToken,
+          email: inviteEmail,
+          password,
+          password_confirmation: passwordConfirmation,
+        }),
+      });
+      let payload = {};
+      try {
+        payload = await response.json();
+      } catch {
+        // Successful responses may omit a JSON body.
+      }
+      if (!response.ok) {
+        throw new Error(payload.message || 'Parolu təyin etmək mümkün olmadı.');
+      }
+
+      const data = payload.data || payload;
+      const user = data.user || data;
+      const name = user.name || user.full_name || user.fullName || inviteEmail;
+      window.history.replaceState({}, '', '/');
+      onAuthenticated({
+        ...user,
+        name,
+        email: user.email || inviteEmail,
+        token: data.token || payload.token,
+      });
+    } catch (requestError) {
+      setError(requestError.message || 'Parolu təyin etmək mümkün olmadı.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <main className="auth-page">
+      <section className="auth-card" aria-labelledby="set-password-title">
+        <div className="auth-brand" aria-label="zendo">
+          <span className="auth-brand-mark">Z</span><span>zendo</span>
+        </div>
+        <h1 id="set-password-title">Set your password</h1>
+        <p className="auth-subtitle">Create a password for {inviteEmail || 'your account'}.</p>
+        <form className="auth-form" onSubmit={handleSubmit}>
+          <label htmlFor="invite-password">Yeni Parol</label>
+          <input
+            id="invite-password"
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+          />
+          <label htmlFor="invite-password-confirmation">Parolu Təkrarla</label>
+          <input
+            id="invite-password-confirmation"
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            value={passwordConfirmation}
+            onChange={(event) => setPasswordConfirmation(event.target.value)}
+            required
+          />
+          {error && <p className="auth-error" role="alert">{error}</p>}
+          <button className="auth-submit" type="submit" disabled={submitting || !inviteToken || !inviteEmail}>
+            {submitting ? 'Please wait…' : 'Set password'}
+          </button>
+        </form>
+      </section>
+    </main>
+  );
+}

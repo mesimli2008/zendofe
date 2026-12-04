@@ -194,22 +194,27 @@ test('requires every person field and avoids posting until all fields are filled
   });
 
   window.location.hash = '#dashboard'; // Starts this test on the Dashboard page.
-  render(<Dashboard user={{ id: 5, name: 'Ada Lovelace', position: 'Team Lead' }} onLogout={() => {}} onUserUpdate={() => {}} />); // Mounts the add-person form as a Team Lead.
+  render(<Dashboard user={{ id: 5, name: 'Ada Lovelace', position: 'Team Lead', token: 'lead-token' }} onLogout={() => {}} onUserUpdate={() => {}} />); // Mounts the add-person form as a Team Lead.
   fireEvent.click(await screen.findByRole('button', { name: /New People/ })); // Opens the shared Add a new person modal.
   const dialog = screen.getByRole('dialog', { name: 'Add a new person' }); // Scopes form checks to the modal.
   const firstName = within(dialog).getByLabelText('First name'); // Finds the required first-name input.
   const lastName = within(dialog).getByLabelText('Last name'); // Finds the required last-name input.
+  const email = within(dialog).getByLabelText('Email');
   const position = within(dialog).getByLabelText('Position'); // Finds the required position selector.
+  expect(within(position).getByRole('option', { name: 'Team Lead' })).toBeEnabled(); // Allows Team Leads to select the Team Lead role.
   const submitButton = within(dialog).getByRole('button', { name: 'Add person' }); // Finds the submit button.
   expect(firstName).toBeRequired(); // Confirms first name is natively required.
   expect(lastName).toBeRequired(); // Confirms last name is natively required.
+  expect(email).toBeRequired();
   expect(position).toBeRequired(); // Confirms the placeholder position is not a valid selection.
   expect(submitButton).toBeEnabled(); // Keeps the submit button active for custom validation feedback.
   fireEvent.click(submitButton); // Attempts to submit with all fields empty.
   expect(firstName).toHaveStyle({ border: '1.5px solid #ef4444' }); // Highlights the missing first name in red.
   expect(lastName).toHaveStyle({ border: '1.5px solid #ef4444' }); // Highlights the missing last name in red.
+  expect(email).toHaveStyle({ border: '1.5px solid #ef4444' });
   expect(position).toHaveStyle({ border: '1.5px solid #ef4444' }); // Highlights the unselected position in red.
   expect(within(dialog).getAllByText('Bu xana mütləq doldurulmalıdır')).toHaveLength(2); // Shows separate warnings for both missing names.
+  expect(within(dialog).getByText('Zəhmət olmasa düzgün email daxil edin')).toBeInTheDocument();
   expect(within(dialog).getByText('Zəhmət olmasa vəzifə seçin')).toBeInTheDocument(); // Shows the position-specific warning.
   expect(requests.filter(({ url, options }) => url === `${API_BASE_URL}/users` && options.method === 'POST')).toHaveLength(0); // Confirms invalid fields cause no POST.
 
@@ -218,9 +223,87 @@ test('requires every person field and avoids posting until all fields are filled
   expect(within(dialog).getAllByText('Bu xana mütləq doldurulmalıdır')).toHaveLength(1); // Removes only the corrected field warning.
   fireEvent.change(lastName, { target: { value: 'Lovelace' } }); // Fills the last name.
   expect(within(dialog).queryByText('Bu xana mütləq doldurulmalıdır')).not.toBeInTheDocument(); // Clears the last-name warning after typing.
+  fireEvent.change(email, { target: { value: 'ada@example.com' } });
+  expect(within(dialog).queryByText('Zəhmət olmasa düzgün email daxil edin')).not.toBeInTheDocument();
   fireEvent.change(position, { target: { value: 'UI/UX Designer' } }); // Selects an available non-empty position.
   expect(within(dialog).queryByText('Zəhmət olmasa vəzifə seçin')).not.toBeInTheDocument(); // Clears the position warning after selection.
   expect(submitButton).toBeEnabled(); // Enables submission only after every field is valid.
   fireEvent.click(submitButton); // Submits the complete form.
   await waitFor(() => expect(requests.some(({ url, options }) => url === `${API_BASE_URL}/users` && options.method === 'POST')).toBe(true)); // Confirms valid values are sent to the API.
+});
+
+test('employees cannot create Team Leads but can add regular employees', async () => {
+  const requests = [];
+  global.fetch = jest.fn(async (url, options = {}) => {
+    requests.push({ url, options });
+    const data = options.method === 'POST'
+      ? { id: 9, ...JSON.parse(options.body) }
+      : [];
+    return { ok: true, status: 200, json: async () => ({ data }) };
+  });
+
+  window.location.hash = '#dashboard';
+  render(<Dashboard user={{ id: 8, name: 'Regular Employee', role: 'employee', token: 'employee-token' }} onLogout={() => {}} onUserUpdate={() => {}} />);
+  fireEvent.click(await screen.findByRole('button', { name: /New People/ }));
+
+  const dialog = screen.getByRole('dialog', { name: 'Add a new person' });
+  fireEvent.change(within(dialog).getByLabelText('First name'), { target: { value: 'New' } });
+  fireEvent.change(within(dialog).getByLabelText('Last name'), { target: { value: 'Lead' } });
+  fireEvent.change(within(dialog).getByLabelText('Email'), { target: { value: 'new.lead@example.com' } });
+  const position = within(dialog).getByLabelText('Position');
+  const teamLeadOption = within(position).getByRole('option', { name: 'Team Lead' });
+  expect(teamLeadOption).toBeDisabled();
+
+  fireEvent.change(position, { target: { value: 'Team Lead' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add person' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Yalnız Team Lead yeni Team Lead əlavə edə bilər.');
+  expect(requests.filter(({ url, options }) => url === `${API_BASE_URL}/users` && options.method === 'POST')).toHaveLength(0);
+
+  fireEvent.change(position, { target: { value: 'Frontend Developer' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add person' }));
+  await waitFor(() => expect(requests.some(({ url, options }) => url === `${API_BASE_URL}/users` && options.method === 'POST')).toBe(true));
+  const createRequest = requests.find(({ url, options }) => url === `${API_BASE_URL}/users` && options.method === 'POST');
+  expect(JSON.parse(createRequest.options.body)).toEqual({
+    first_name: 'New',
+    last_name: 'Lead',
+    email: 'new.lead@example.com',
+    position: 'Frontend Developer',
+    role: 'employee',
+  });
+  expect(await screen.findByRole('status')).toHaveTextContent('İşçiyə parol təyin etmə linki Gmail-ə göndərildi');
+  expect(screen.queryByRole('dialog', { name: 'Add a new person' })).not.toBeInTheDocument();
+});
+
+test('Team Leads can create a Team Lead from the Team Add Member modal', async () => {
+  const requests = [];
+  global.fetch = jest.fn(async (url, options = {}) => {
+    requests.push({ url, options });
+    const data = options.method === 'POST'
+      ? { id: 10, ...JSON.parse(options.body) }
+      : [];
+    return { ok: true, status: 200, json: async () => ({ data }) };
+  });
+
+  window.location.hash = '#team';
+  render(<Dashboard user={{ id: 5, name: 'Team Lead', role: 'team_lead', token: 'lead-token' }} onLogout={() => {}} onUserUpdate={() => {}} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add Member' }));
+
+  const dialog = screen.getByRole('dialog', { name: 'Add a new person' });
+  fireEvent.change(within(dialog).getByLabelText('First name'), { target: { value: 'New' } });
+  fireEvent.change(within(dialog).getByLabelText('Last name'), { target: { value: 'Lead' } });
+  fireEvent.change(within(dialog).getByLabelText('Email'), { target: { value: 'new.lead@example.com' } });
+  const position = within(dialog).getByLabelText('Position');
+  fireEvent.change(position, { target: { value: 'Team Lead' } });
+  expect(position).toHaveValue('Team Lead');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add person' }));
+
+  await waitFor(() => expect(requests.some(({ url, options }) => url === `${API_BASE_URL}/users` && options.method === 'POST')).toBe(true));
+  const createRequest = requests.find(({ url, options }) => url === `${API_BASE_URL}/users` && options.method === 'POST');
+  expect(JSON.parse(createRequest.options.body)).toEqual({
+    first_name: 'New',
+    last_name: 'Lead',
+    email: 'new.lead@example.com',
+    position: 'Team Lead',
+    role: 'team_lead',
+  });
 });

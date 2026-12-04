@@ -105,9 +105,10 @@ export async function getUsers({ signal, search, position } = {}) { // Accepts o
   return getResourceList(await request(path, { signal }), 'users'); // Returns the filtered backend members.
 }
 
-export async function createUser(user) {
+export async function createUser(user, token) {
   return getResource(await request('/users', {
     method: 'POST',
+    ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
     body: JSON.stringify(user),
   }), 'user');
 }

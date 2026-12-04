@@ -185,6 +185,9 @@ test('removes existing taskless members once and keeps newly added taskless memb
   fireEvent.change(within(addMemberDialog).getByLabelText('Last name'), {
     target: { value: 'Member' },
   });
+  fireEvent.change(within(addMemberDialog).getByLabelText('Email'), {
+    target: { value: 'member@example.com' },
+  });
   fireEvent.change(within(addMemberDialog).getByLabelText('Position'), {
     target: { value: 'Frontend Developer' },
   });
@@ -249,6 +252,7 @@ test('new person position selector contains only the three team roles', () => {
     'Frontend Developer',
     'Backend Developer',
     'UI/UX Designer',
+    'Team Lead',
   ]);
 });
 
@@ -524,12 +528,16 @@ test('new people are available in task creation and project task editors', async
   fireEvent.change(screen.getByLabelText('Last name'), {
     target: { value: 'Reed' },
   });
+  fireEvent.change(screen.getByLabelText('Email'), {
+    target: { value: 'taylor@example.com' },
+  });
   const positionSelect = screen.getByRole('combobox', { name: 'Position' });
   expect(Array.from(positionSelect.options).map((option) => option.value)).toEqual([
     '',
     'Frontend Developer',
     'Backend Developer',
     'UI/UX Designer',
+    'Team Lead',
   ]);
   fireEvent.change(positionSelect, {
     target: { value: 'UI/UX Designer' },
@@ -538,13 +546,15 @@ test('new people are available in task creation and project task editors', async
   const peoplePost = global.fetch.mock.calls.find(([, options]) => (
     options && options.method === 'POST'
     && options.headers && options.headers['Content-Type'] === 'application/json'
-    && JSON.parse(options.body).firstName === 'Taylor'
+    && JSON.parse(options.body).first_name === 'Taylor'
   ));
   expect(peoplePost[0]).toBe('http://127.0.0.1:8000/api/users');
   expect(JSON.parse(peoplePost[1].body)).toEqual({
-    firstName: 'Taylor',
-    lastName: 'Reed',
+    first_name: 'Taylor',
+    last_name: 'Reed',
+    email: 'taylor@example.com',
     position: 'UI/UX Designer',
+    role: 'employee',
   });
 
   fireEvent.click(screen.getByRole('button', { name: /New Task/ }));

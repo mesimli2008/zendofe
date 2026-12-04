@@ -53,10 +53,13 @@ export default function DashboardDesign({
   setNewPersonFirstName,
   newPersonLastName,
   setNewPersonLastName,
+  newPersonEmail,
+  setNewPersonEmail,
   newPersonPosition,
   setNewPersonPosition,
   newPersonError,
   setNewPersonError,
+  newPersonNotice,
   isCreatingPerson,
   handleCreatePerson,
   newTaskPriority,
@@ -98,6 +101,7 @@ export default function DashboardDesign({
   const [newPersonFieldErrors, setNewPersonFieldErrors] = useState({ // Stores validation errors for each person field.
     firstName: false, // Starts with the first-name field valid.
     lastName: false, // Starts with the last-name field valid.
+    email: false,
     position: false, // Starts with the position field valid.
   });
   const [newTaskFieldErrors, setNewTaskFieldErrors] = useState({ // Tracks each required task field separately.
@@ -108,7 +112,7 @@ export default function DashboardDesign({
   });
   useEffect(() => { // Clears old field errors whenever the person modal opens.
     if (isNewPersonModalOpen) { // Resets validation for a fresh person form.
-      setNewPersonFieldErrors({ firstName: false, lastName: false, position: false }); // Removes previous red borders and messages.
+      setNewPersonFieldErrors({ firstName: false, lastName: false, email: false, position: false }); // Removes previous red borders and messages.
     }
   }, [isNewPersonModalOpen]); // Runs only when the modal visibility changes.
   useEffect(() => { // Clears task field errors whenever the task modal opens.
@@ -164,9 +168,10 @@ export default function DashboardDesign({
     event.preventDefault(); // Prevents the browser from submitting incomplete values.
     const firstNameMissing = !newPersonFirstName.trim(); // Checks the first name after trimming whitespace.
     const lastNameMissing = !newPersonLastName.trim(); // Checks the last name after trimming whitespace.
+    const emailInvalid = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newPersonEmail.trim());
     const positionMissing = !newPersonPosition.trim(); // Checks that a real position was selected.
-    setNewPersonFieldErrors({ firstName: firstNameMissing, lastName: lastNameMissing, position: positionMissing }); // Marks only the empty fields invalid.
-    if (firstNameMissing || lastNameMissing || positionMissing) return; // Stops before any API request if a field is empty.
+    setNewPersonFieldErrors({ firstName: firstNameMissing, lastName: lastNameMissing, email: emailInvalid, position: positionMissing }); // Marks only the invalid fields.
+    if (firstNameMissing || lastNameMissing || emailInvalid || positionMissing) return; // Stops before any API request if a field is invalid.
     setNewPersonError(''); // Clears any previous submission error before retrying.
     handleCreatePerson(event); // Submits the complete form through the existing handler.
   }
@@ -425,6 +430,7 @@ export default function DashboardDesign({
         )}
             
         <div className="main-content">
+          {newPersonNotice && <p className="new-person-success-notice" role="status">{newPersonNotice}</p>}
           {currentPage === 'tasks' ? (
             <MyTasks
               tasks={tasks}
@@ -471,7 +477,7 @@ export default function DashboardDesign({
               currentUserId={user?.id}
               onMarkNotificationsRead={handleMarkNotificationsRead}
               onOpenTask={openTaskFromPersonalPanel}
-              canAddMember={isTeamLead /* Shows member creation only to Team Leads. */}
+              canAddMember={true /* Allows every signed-in user to add ordinary employees. */}
               onAddMember={openNewPersonModal}
               onSelectMember={(person) => {
                 updateSelectedTeamPerson(person);
@@ -512,15 +518,13 @@ export default function DashboardDesign({
               <p>Here's what's happening with your tasks today.</p>
             </div>
             <div className="content-actions">
-              {isTeamLead && ( // Hides manager-only project controls from ordinary users.
-                <button
-                  className="content-button light"
-                  type="button"
-                  onClick={openNewPersonModal}
-                >
-                  <span>+</span> New People
-                </button>
-              )}
+              <button
+                className="content-button light"
+                type="button"
+                onClick={openNewPersonModal}
+              >
+                <span>+</span> New People
+              </button>
               <button
                 className="content-button dark"
                 type="button"
@@ -1156,7 +1160,7 @@ export default function DashboardDesign({
             <div className="new-task-modal-heading">
               <div>
                 <h2 id="new-person-modal-title">Add a new person</h2>
-                <p>Add a person to the available task assignees.</p>
+                <p>An invitation link will be sent to their email.</p>
               </div>
               <button
                 className="new-task-modal-close"
@@ -1209,6 +1213,27 @@ export default function DashboardDesign({
                   Bu xana mütləq doldurulmalıdır {/* Explains that last name is required. */}
                 </p>
               )}
+              <label htmlFor="new-person-email">Email</label>
+              <input
+                id="new-person-email"
+                type="email"
+                autoComplete="email"
+                required
+                value={newPersonEmail}
+                onChange={(event) => {
+                  setNewPersonEmail(event.target.value);
+                  setNewPersonFieldErrors((errors) => ({ ...errors, email: false }));
+                  if (newPersonError) setNewPersonError('');
+                }}
+                aria-invalid={newPersonFieldErrors.email}
+                aria-describedby={newPersonFieldErrors.email ? 'new-person-email-error' : undefined}
+                style={newPersonFieldErrors.email ? { border: '1.5px solid #ef4444' } : undefined}
+              />
+              {newPersonFieldErrors.email && (
+                <p className="new-task-modal-error" id="new-person-email-error" role="alert">
+                  Zəhmət olmasa düzgün email daxil edin
+                </p>
+              )}
               <label htmlFor="new-person-position">Position</label>
               <select
                 id="new-person-position"
@@ -1224,8 +1249,13 @@ export default function DashboardDesign({
                 style={newPersonFieldErrors.position ? { border: '1.5px solid #ef4444' } : undefined} // Colors an unselected position border red.
               >
                 <option value="">Select position</option>
-                {TEAM_POSITIONS.map((position) => (
-                  <option key={position} value={position}>{position}</option>
+                {(isTeamLead ? [...TEAM_POSITIONS, 'Team Lead'] : TEAM_POSITIONS).map((position) => (
+                  <option
+                    key={position}
+                    value={position}
+                  >
+                    {position}
+                  </option>
                 ))}
               </select>
               {newPersonFieldErrors.position && ( // Shows an error directly below an unselected position.

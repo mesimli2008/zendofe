@@ -2,7 +2,7 @@
 
 ## Laravel API
 
-The frontend selects its API automatically: `http://127.0.0.1:8000/api` on `localhost` or `127.0.0.1`, and `https://laravel-production-dcb79538.up.railway.app/api` on deployed hosts such as Vercel.
+The frontend selects its API at runtime from `window.location.hostname` (there is no `.env` URL override): `https://laravel-production-dcb79538.up.railway.app/api` only on `vercel.app` domains, and `http://127.0.0.1:8000/api` on localhost and all other hosts.
 
 - Tasks: `GET/POST /tasks`, `PUT/DELETE /tasks/{id}`
 - Projects: `GET/POST /projects`

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Dashboard from './dahsboard/dashboard';
 import AuthPage from './auth/AuthPage';
+import SetPasswordPage from './auth/SetPasswordPage';
 
 const SESSION_KEY = 'zendoUser';
 
@@ -40,6 +41,10 @@ export default function App() {
   function handleLogout() {
     localStorage.removeItem(SESSION_KEY);
     setUser(null);
+  }
+
+  if (window.location.pathname.replace(/\/+$/, '') === '/set-password') {
+    return <SetPasswordPage onAuthenticated={handleAuthenticated} />;
   }
 
   return user

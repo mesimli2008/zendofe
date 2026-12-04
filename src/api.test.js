@@ -122,6 +122,24 @@ test('sends supported create payloads to their resource endpoints', async () => 
   ]);
 });
 
+test('sends the active session token when creating an invited user', async () => {
+  await createUser({
+    first_name: 'Ada',
+    last_name: 'Lovelace',
+    email: 'ada@example.com',
+    position: 'Developer',
+    role: 'employee',
+  }, 'lead-token');
+
+  expect(global.fetch).toHaveBeenCalledWith(
+    `${API_BASE_URL}/users`,
+    expect.objectContaining({
+      method: 'POST',
+      headers: expect.objectContaining({ Authorization: 'Bearer lead-token' }),
+    })
+  );
+});
+
 test('updates and deletes a task using its resource id', async () => {
   await updateTask(12, {
     title: 'Review design',

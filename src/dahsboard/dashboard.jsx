@@ -121,8 +121,10 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const isCreatingPersonRef = useRef(false);
   const [newPersonFirstName, setNewPersonFirstName] = useState('');
   const [newPersonLastName, setNewPersonLastName] = useState('');
+  const [newPersonEmail, setNewPersonEmail] = useState('');
   const [newPersonPosition, setNewPersonPosition] = useState('');
   const [newPersonError, setNewPersonError] = useState('');
+  const [newPersonNotice, setNewPersonNotice] = useState('');
   const [teamProfileError, setTeamProfileError] = useState('');
   useEffect(() => {
     const now = new Date();
@@ -543,8 +545,10 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   function openNewPersonModal() {
     setNewPersonFirstName('');
     setNewPersonLastName('');
+    setNewPersonEmail('');
     setNewPersonPosition('');
     setNewPersonError('');
+    setNewPersonNotice('');
     setIsNewPersonModalOpen(true);
   }
 
@@ -557,17 +561,25 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     event.preventDefault();
     const firstName = newPersonFirstName.trim();
     const lastName = newPersonLastName.trim();
+    const email = newPersonEmail.trim();
     const position = newPersonPosition.trim(); // Trims the selected role before validation and submission.
-    if (!firstName || !lastName || !position) { // Rejects incomplete fields before the API request.
-      setNewPersonError('Zəhmət olmasa bütün xanaları, o cümlədən vəzifəni seçin'); // Explains all required fields.
+    if (!firstName || !lastName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !position) {
+      setNewPersonError('Zəhmət olmasa ad, soyad, düzgün email və vəzifə daxil edin.');
+      return;
+    }
+    if (position.toLowerCase() === 'team lead' && !isTeamLeadUser(user)) {
+      setNewPersonError('Yalnız Team Lead yeni Team Lead əlavə edə bilər.');
       return;
     }
 
     const person = {
-      name: `${firstName} ${lastName}`,
+      first_name: firstName,
+      last_name: lastName,
+      email,
       position, // Submits the validated non-empty position.
+      role: position.toLowerCase() === 'team lead' ? 'team_lead' : 'employee',
     };
-    const name = getPersonName(person);
+    const name = `${firstName} ${lastName}`;
     if (availablePeople.some((person) => person.toLowerCase() === name.toLowerCase())) {
       setNewPersonError('This person is already in the list.');
       return;
@@ -579,10 +591,11 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     setIsCreatingPerson(true);
 
     try {
-      const savedPerson = normalizeUser(await createUser(person));
+      const savedPerson = normalizeUser(await createUser(person, user.token));
       userMutationVersion.current += 1;
       setCustomPeople((currentPeople) => [...currentPeople, savedPerson]);
       closeNewPersonModal();
+      setNewPersonNotice('İşçiyə parol təyin etmə linki Gmail-ə göndərildi');
     } catch (personError) {
       setNewPersonError(personError.message || 'Üzvü əlavə etmək mümkün olmadı.');
     } finally {
@@ -928,10 +941,13 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       setNewPersonFirstName={setNewPersonFirstName}
       newPersonLastName={newPersonLastName}
       setNewPersonLastName={setNewPersonLastName}
+      newPersonEmail={newPersonEmail}
+      setNewPersonEmail={setNewPersonEmail}
       newPersonPosition={newPersonPosition}
       setNewPersonPosition={setNewPersonPosition}
       newPersonError={newPersonError}
       setNewPersonError={setNewPersonError}
+      newPersonNotice={newPersonNotice}
       isCreatingPerson={isCreatingPerson}
       handleCreatePerson={handleCreatePerson}
       newTaskPriority={newTaskPriority}
