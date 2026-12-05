@@ -176,10 +176,16 @@ return (
 
           .projects-page .project-column {
             position: relative !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+            flex: 0 0 auto !important;
+            align-self: stretch !important;
             height: auto !important;
             min-height: fit-content !important;
-            max-height: none !important;
-            overflow: visible !important;
+            max-height: 420px !important;
+            overflow-x: hidden !important;
+            overflow-y: auto !important;
+            overscroll-behavior: contain;
           }
 
           .projects-page .project-column > .project-task {
