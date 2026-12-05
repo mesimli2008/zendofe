@@ -90,7 +90,7 @@ function TaskTable({
   paginationResetKey,
 }) {
   const isTeamLead = isTeamLeadUser(currentUser); // Allows Team Leads to change any status and see delete actions.
-  const tableStyle = { width: '100%', minWidth: 0, tableLayout: 'fixed' };
+  const tableStyle = { width: '100%', tableLayout: 'fixed' };
   const tableCellStyle = {
     minWidth: 0,
     padding: '8px 5px',
@@ -119,8 +119,37 @@ function TaskTable({
   }, [tasks, paginationResetKey]);
 
   return (
-    <div className="task-table-card">
-      <div className="task-table-scroll" style={{ overflowX: 'hidden' }}>
+    <div className="task-table-card mytasks-task-table-card">
+      <style>{`
+        @media (max-width: 1023px) {
+          .mytasks-task-table-card .task-table-scroll {
+            overflow-x: auto;
+          }
+
+          .mytasks-task-table-card .task-table {
+            min-width: 850px;
+          }
+
+          .mytasks-task-table-card .task-table th,
+          .mytasks-task-table-card .task-table td,
+          .mytasks-task-table-card .task-person > span,
+          .mytasks-task-table-card .task-title {
+            overflow-wrap: break-word !important;
+            word-break: normal !important;
+          }
+        }
+
+        @media (min-width: 1024px) {
+          .mytasks-task-table-card .task-table-scroll {
+            overflow-x: visible;
+          }
+
+          .mytasks-task-table-card .task-table {
+            min-width: 100%;
+          }
+        }
+      `}</style>
+      <div className="task-table-scroll">
         <table className="task-table" style={tableStyle}>
           <colgroup>
             {isTeamLead ? (

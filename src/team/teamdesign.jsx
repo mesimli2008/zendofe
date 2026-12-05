@@ -5,7 +5,13 @@ import { formatBakuDateTimeSlash } from '../dateUtils';
 import { getTaskCreatorName } from '../myTasks/taskDisplayDetails';
 
 const taskDetailLabelStyle = { fontSize: '13px', marginBottom: '6px' };
-const taskDetailValueStyle = { fontSize: '15px', fontWeight: 500, marginTop: '2px' };
+const taskDetailValueStyle = {
+  fontSize: '15px',
+  fontWeight: 500,
+  marginTop: '2px',
+  overflowWrap: 'break-word',
+  wordBreak: 'normal',
+};
 
 function GeneratedAvatar({ name }) {
   return (
@@ -189,6 +195,47 @@ export default function TeamDesign({
       {profileError && <p className="team-profile-error" role="alert">{profileError}</p>}
 
       <section className="team-task-section" aria-label={`${person} task list`}>
+        <style>{`
+          .team-task-section .team-task-card-layout {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            justify-content: space-between;
+            gap: 16px;
+          }
+
+          .team-task-section .team-task-card-layout h2 {
+            overflow-wrap: break-word;
+            word-break: normal;
+          }
+
+          .team-task-section .team-task-details {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+          }
+
+          @media (min-width: 768px) {
+            .team-task-section .team-task-details {
+              grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+          }
+
+          @media (min-width: 1024px) {
+            .team-task-section .team-task-card-layout {
+              flex-direction: row;
+              align-items: center;
+              gap: 24px;
+            }
+
+            .team-task-section .team-task-details {
+              grid-template-columns: repeat(6, minmax(0, 1fr));
+            }
+
+            .team-task-section .team-task-card-actions {
+              transform: translateY(4px);
+            }
+          }
+        `}</style>
         <div className="team-task-toolbar">
           <input
             className="team-task-search"
@@ -284,23 +331,10 @@ export default function TeamDesign({
 
                 return (
                   <li className="team-task-item" key={task.id}>
-                    <article
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '24px',
-                      }}
-                    >
+                    <article className="team-task-card-layout">
                       <div style={{ flex: '1 1 0%', minWidth: 0 }}>
                         <h2>{task.title}</h2>
-                        <dl
-                          className="team-task-details"
-                          style={{
-                            gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
-                            gap: '16px',
-                          }}
-                        >
+                        <dl className="team-task-details">
                           <div>
                             <dt style={taskDetailLabelStyle}>Project</dt>
                             <dd style={taskDetailValueStyle}>{task.project || '-'}</dd>
@@ -353,7 +387,6 @@ export default function TeamDesign({
                             alignItems: 'center',
                             justifyContent: 'flex-end',
                             gap: '8px',
-                            transform: 'translateY(4px)',
                           }}
                         >
                           {canEditMemberTask(task.record) && (

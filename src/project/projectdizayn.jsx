@@ -83,6 +83,11 @@ const attachmentInputRef = useRef(null);
 const projectPageRef = useRef(null); // Scopes Activity badge styling to this Projects page.
 const [deadlineInputValue, setDeadlineInputValue] = useState('');
 const [isDeadlineInputInvalid, setIsDeadlineInputInvalid] = useState(false);
+const [isDesktopBoard, setIsDesktopBoard] = useState(() => (
+  typeof window === 'undefined'
+  || typeof window.matchMedia !== 'function'
+  || window.matchMedia('(min-width: 1024px)').matches
+));
 const isTeamLead = currentUser?.position?.toLowerCase().trim() === 'team lead'; // Enables full task editing only for Team Leads.
 const normalizedSearchTerm = searchTerm.trim().toLowerCase();
 const matchingActivities = activities.filter((activity) => (
@@ -91,6 +96,17 @@ const matchingActivities = activities.filter((activity) => (
 const projectFileTasks = (projectTasksForFiles ?? tasks).filter((task) => ( // Uses every project task for Files, regardless of board search.
   projectTasksForFiles != null || projectId == null || String(task.project_id ?? task.project?.id) === String(projectId) // Keeps fallback rows scoped to the current project.
 ));
+useEffect(() => {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+  const desktopQuery = window.matchMedia('(min-width: 1024px)');
+  const updateDesktopBoard = (event) => setIsDesktopBoard(event.matches);
+  if (desktopQuery.addEventListener) desktopQuery.addEventListener('change', updateDesktopBoard);
+  else desktopQuery.addListener(updateDesktopBoard);
+  return () => {
+    if (desktopQuery.removeEventListener) desktopQuery.removeEventListener('change', updateDesktopBoard);
+    else desktopQuery.removeListener(updateDesktopBoard);
+  };
+}, []);
 useEffect(() => {
   setDeadlineInputValue(formatDeadlineInputValue(editForm.deadline, editForm.time));
   setIsDeadlineInputInvalid(false);
@@ -145,6 +161,23 @@ useEffect(() => { // Applies the same status colors to both sides of Activity tr
 
 return (
     <section className="projects-page" ref={projectPageRef}>
+      <style>{`
+        @media (max-width: 1023px) {
+          .projects-page .project-columns {
+            row-gap: 24px;
+          }
+
+          .projects-page .project-column {
+            position: relative;
+          }
+
+          .projects-page .project-column > .project-task {
+            touch-action: auto;
+            user-select: none;
+            -webkit-user-select: none;
+          }
+        }
+      `}</style>
       <Header
         className={'projects-header' /* Retains the original Projects header styling. */}
         searchContent={(
@@ -233,8 +266,9 @@ return (
                 <div
                   className="project-column"
                   key={column.status}
-                  onDragOver={handleColumnDragOver}
-                  onDrop={(event) => handleColumnDrop(event, column.status)}
+                  draggable={false}
+                  onDragOver={isDesktopBoard ? handleColumnDragOver : undefined}
+                  onDrop={isDesktopBoard ? (event) => handleColumnDrop(event, column.status) : undefined}
                 >
                   <p className="project-column-heading">
                     <span>{column.title}</span>
@@ -242,7 +276,7 @@ return (
                   </p>
                   {getColumnTasks(column.status).map((task) => {
                     const index = tasks.indexOf(task);
-                    const canDragTask = isTeamLead || isTaskOwner(task, currentUser); // Allows leads and owners matched by id or name to drag this card.
+                    const canDragTask = isDesktopBoard && (isTeamLead || isTaskOwner(task, currentUser)); // Allows only desktop leads and owners to drag cards.
                     const priority = getTaskPriority(task);
 
                     return (
