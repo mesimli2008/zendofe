@@ -164,11 +164,22 @@ return (
       <style>{`
         @media (max-width: 1023px) {
           .projects-page .project-columns {
-            row-gap: 24px;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 24px !important;
+            position: relative !important;
+            height: auto !important;
+            min-height: fit-content !important;
+            max-height: none !important;
+            overflow: visible !important;
           }
 
           .projects-page .project-column {
-            position: relative;
+            position: relative !important;
+            height: auto !important;
+            min-height: fit-content !important;
+            max-height: none !important;
+            overflow: visible !important;
           }
 
           .projects-page .project-column > .project-task {
