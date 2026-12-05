@@ -1590,7 +1590,7 @@
 }
 
 /* Give Kanban columns more room on tablets and phones. */
-@media (max-width: 1024px) {
+@media (max-width: 1023px) {
   .project-columns {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1654,5 +1654,92 @@
 
   .project-column > .project-task {
     padding: 16px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .projects-page {
+    margin: -24px -28px;
+  }
+
+  .projects-header {
+    min-height: 64px;
+    justify-content: flex-start;
+    padding: 12px 28px;
+  }
+
+  .projects-header-user {
+    display: none;
+  }
+
+  .projects-header-search {
+    width: min(560px, 100%);
+    flex: 1 1 auto;
+  }
+
+  .project-modal-backdrop {
+    padding: 12px;
+  }
+
+  .project-edit-modal,
+  .project-details-modal {
+    width: min(92vw, 28rem);
+    max-width: 28rem;
+    max-height: calc(100dvh - 24px);
+  }
+
+  .project-lightbox-backdrop {
+    padding: 12px;
+  }
+
+  .project-lightbox {
+    width: 92vw;
+    max-height: calc(100dvh - 24px);
+  }
+}
+
+@media (max-width: 767px) {
+  .projects-page {
+    margin: -18px -14px;
+  }
+
+  .projects-header {
+    min-height: 58px;
+    padding: 10px 14px;
+  }
+
+  .projects-header-search {
+    height: 40px;
+  }
+
+  .project-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .website h2,
+  .website p,
+  .project-buttons {
+    margin-left: 14px;
+    margin-right: 14px;
+  }
+
+  .project-edit-modal,
+  .project-details-modal {
+    width: 92vw;
+    max-width: 28rem;
+    max-height: calc(100dvh - 20px);
+    padding: 18px;
+  }
+
+  .project-lightbox-backdrop {
+    padding: 10px;
+  }
+
+  .project-lightbox {
+    width: 92vw;
+    max-height: calc(100dvh - 20px);
+    padding: 52px 12px 14px;
   }
 }

@@ -99,6 +99,8 @@ export default function DashboardDesign({
   handleCreateProject,
 }) {
   const isTeamLead = isTeamLeadUser(user); // Normalizes the active user's role for page-level permissions.
+  const [isMobileViewport, setIsMobileViewport] = useState(() => window.innerWidth < 1024);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [newPersonFieldErrors, setNewPersonFieldErrors] = useState({ // Stores validation errors for each person field.
     firstName: false, // Starts with the first-name field valid.
     lastName: false, // Starts with the last-name field valid.
@@ -111,6 +113,16 @@ export default function DashboardDesign({
   const [newProjectFieldErrors, setNewProjectFieldErrors] = useState({ // Tracks required project fields separately.
     name: false, date: false, time: false, // Starts the new project form without errors.
   });
+  useEffect(() => {
+    function updateViewport() {
+      const isMobile = window.innerWidth < 1024;
+      setIsMobileViewport(isMobile);
+      if (!isMobile) setIsMobileMenuOpen(false);
+    }
+
+    window.addEventListener('resize', updateViewport);
+    return () => window.removeEventListener('resize', updateViewport);
+  }, []);
   useEffect(() => { // Clears old field errors whenever the person modal opens.
     if (isNewPersonModalOpen) { // Resets validation for a fresh person form.
       setNewPersonFieldErrors({ firstName: false, lastName: false, email: false, position: false }); // Removes previous red borders and messages.
@@ -404,10 +416,44 @@ export default function DashboardDesign({
   return (
     <>
       <div className="dashboard">
+        {isMobileViewport && (
+          <header className="mobile-header">
+            <button
+              className="mobile-menu-toggle"
+              type="button"
+              aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="primary-navigation"
+              onClick={() => setIsMobileMenuOpen((isOpen) => !isOpen)}
+            >
+              <span aria-hidden="true">☰</span>
+            </button>
+            <button
+              className="mobile-brand"
+              type="button"
+              aria-label="zendo home"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                setCurrentPage('dashboard');
+              }}
+            >
+              <span className="brand-mark" aria-hidden="true">Z</span>
+              <span>zendo</span>
+            </button>
+            <ProfileAvatar
+              className="mobile-header-avatar"
+              imageSrc={profileImage}
+              name={profileName}
+              onClick={openProfilePanel}
+            />
+          </header>
+        )}
         <Sidebar
           currentPage={currentPage}
           setCurrentPage={setCurrentPage}
           onLogout={onLogout}
+          mobileOpen={isMobileMenuOpen}
+          onMobileClose={() => setIsMobileMenuOpen(false)}
         />
         
         {currentPage === 'dashboard' && (

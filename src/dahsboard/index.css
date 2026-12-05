@@ -285,6 +285,10 @@ body {
     min-height: 100vh;
 }
 
+.mobile-header {
+    display: none;
+}
+
 .new {
     color: black;
     margin-left: auto;
@@ -1846,5 +1850,247 @@ body {
 
     .team-task-stat span {
         font-size: 10px;
+    }
+}
+
+@media (max-width: 1023px) {
+    body {
+        overflow-x: hidden;
+    }
+
+    .mobile-header {
+        position: sticky;
+        z-index: 25;
+        top: 0;
+        display: flex;
+        min-height: 64px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 8px 24px;
+        border-bottom: 1px solid #eceef2;
+        background: #fff;
+    }
+
+    .mobile-menu-toggle {
+        display: grid;
+        width: 40px;
+        height: 40px;
+        flex: 0 0 40px;
+        place-items: center;
+        padding: 0;
+        border: 0;
+        border-radius: 8px;
+        background: #f5f6f7;
+        color: #242a36;
+        font: inherit;
+        font-size: 22px;
+        cursor: pointer;
+    }
+
+    .mobile-menu-toggle:focus-visible,
+    .mobile-brand:focus-visible {
+        outline: 3px solid rgb(105 87 232 / 25%);
+        outline-offset: 2px;
+    }
+
+    .mobile-brand {
+        display: inline-flex;
+        min-width: 0;
+        align-items: center;
+        gap: 9px;
+        margin-right: auto;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: #202633;
+        font: inherit;
+        font-size: 21px;
+        font-weight: 700;
+        letter-spacing: -0.8px;
+        cursor: pointer;
+    }
+
+    .mobile-brand .brand-mark {
+        width: 30px;
+        height: 30px;
+        font-size: 16px;
+    }
+
+    .mobile-header-avatar {
+        width: 40px;
+        height: 40px;
+        flex: 0 0 40px;
+        overflow: hidden;
+        border-radius: 50%;
+        background: #e8d2bd;
+    }
+
+    .mobile-header-avatar svg,
+    .mobile-header-avatar img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .main-content {
+        width: 100%;
+        min-width: 0;
+        min-height: calc(100vh - 64px);
+        margin-left: 0;
+        padding: 24px 28px;
+        overflow-x: hidden;
+    }
+
+    .header {
+        display: none;
+    }
+
+    .dashboard-content {
+        flex-direction: column;
+        gap: 18px;
+    }
+
+    .welcome {
+        margin-bottom: 0;
+    }
+
+    .welcome h1 {
+        font-size: clamp(26px, 4vw, 36px);
+    }
+
+    .welcome p {
+        font-size: 16px;
+    }
+
+    .content-actions {
+        display: grid;
+        width: 100%;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 0;
+    }
+
+    .content-button {
+        min-width: 0;
+        justify-content: center;
+        padding: 0 10px;
+        white-space: nowrap;
+    }
+
+    .content-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-sections {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .team-page-heading,
+    .team-task-toolbar {
+        flex-wrap: wrap;
+    }
+
+    .team-task-search {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+
+    .team-task-actions {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        width: 100%;
+    }
+
+    .new-task-modal-backdrop,
+    .task-filter-backdrop,
+    .team-filter-backdrop,
+    .project-modal-backdrop {
+        padding: 12px;
+    }
+
+    .new-task-modal,
+    .new-task-modal.new-project-modal,
+    .task-filter-modal,
+    .team-filter-modal,
+    .team-member-edit-modal,
+    .team-member-delete-modal {
+        width: min(92vw, 28rem);
+        max-width: 28rem;
+        max-height: calc(100dvh - 24px);
+        overflow-y: auto;
+    }
+}
+
+@media (max-width: 767px) {
+    .mobile-header {
+        min-height: 58px;
+        gap: 10px;
+        padding: 7px 14px;
+    }
+
+    .main-content {
+        min-height: calc(100vh - 58px);
+        padding: 18px 14px;
+    }
+
+    .welcome h1 {
+        font-size: clamp(24px, 7vw, 32px);
+    }
+
+    .welcome p {
+        font-size: 14px;
+    }
+
+    .content-actions {
+        gap: 8px;
+    }
+
+    .content-button {
+        min-height: 42px;
+        font-size: 12px;
+    }
+
+    .content-cards {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    .content-card,
+    .section-card {
+        padding: 16px;
+    }
+
+    .team-page-heading {
+        align-items: flex-start;
+    }
+
+    .team-task-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .team-task-edit-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .new-task-modal-backdrop,
+    .task-filter-backdrop,
+    .team-filter-backdrop,
+    .project-modal-backdrop {
+        padding: 10px;
+    }
+
+    .new-task-modal,
+    .new-task-modal.new-project-modal,
+    .task-filter-modal,
+    .team-filter-modal,
+    .team-member-edit-modal,
+    .team-member-delete-modal {
+        width: 92vw;
+        max-width: 28rem;
+        max-height: calc(100dvh - 20px);
+        padding: 18px;
     }
 }

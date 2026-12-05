@@ -8,6 +8,35 @@ afterEach(() => {
   global.fetch = originalFetch;
 });
 
+test('mobile navigation drawer closes after selecting a page or clicking outside', () => {
+  const originalWidth = window.innerWidth;
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+  global.fetch = jest.fn(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ data: [] }),
+  }));
+  window.location.hash = '#dashboard';
+
+  try {
+    render(<Dashboard user={{ id: 5, name: 'Ada Lovelace', role: 'team_lead' }} onLogout={() => {}} onUserUpdate={() => {}} />);
+    const menuToggle = screen.getByRole('button', { name: 'Open navigation menu' });
+    fireEvent.click(menuToggle);
+
+    expect(menuToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Tasks' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'People' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
+    expect(menuToggle).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(menuToggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Close navigation drawer' }));
+    expect(menuToggle).toHaveAttribute('aria-expanded', 'false');
+  } finally {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+  }
+});
+
 test('deleting a project task sends DELETE with the user id and reloads the task list', async () => { // Verifies project deletion and post-success list refresh.
   window.location.hash = '#dashboard'; // Starts the integration test on the Dashboard page.
   const user = { id: 5, name: 'Ada Lovelace', position: 'Team Lead' }; // Grants permission to delete a task.
