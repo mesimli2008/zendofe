@@ -84,7 +84,6 @@ function DayFirstDatePicker({ id, value, onValueChange, minDate, invalid, descri
         aria-invalid={invalid}
         aria-describedby={describedBy}
         aria-haspopup="dialog"
-        aria-expanded={isOpen}
         aria-controls={`${id}-calendar`}
       />
       <button
