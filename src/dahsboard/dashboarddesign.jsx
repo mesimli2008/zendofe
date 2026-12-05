@@ -76,7 +76,7 @@ function DayFirstDatePicker({ id, value, onValueChange, minDate, invalid, descri
         className={`task-date-input${invalid ? ' date-invalid' : ''}`}
         required={required}
         value={value}
-        onClick={openCalendar}
+        onClick={id === 'new-task-date' ? undefined : openCalendar}
         onChange={(event) => onValueChange(formatDayFirstDateInput(event.target.value))}
         placeholder="dd/mm/yyyy"
         inputMode="numeric"
@@ -1126,7 +1126,19 @@ export default function DashboardDesign({
                   Zəhmət olmasa layihə seçin
                 </p>
               )}
-              {peoplePicker}
+              <div
+                className="new-task-people-picker"
+                style={{ display: 'grid', gap: '9px', position: 'relative', zIndex: 50 }}
+              >
+                <style>{`
+                  .new-task-people-picker > label {
+                    color: #343a46;
+                    font-size: 13px;
+                    font-weight: 600;
+                  }
+                `}</style>
+                {peoplePicker}
+              </div>
               <label htmlFor="new-task-priority">Priority</label>
               <select
                 id="new-task-priority"

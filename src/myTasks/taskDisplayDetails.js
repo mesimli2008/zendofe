@@ -20,3 +20,11 @@ export function getTaskDisplayDetails(task = {}) {
     defaults,
   };
 }
+
+export function getTaskCreatorName(task = {}) {
+  return task?.creator_name
+    || task?.creator?.name
+    || (task?.creator?.first_name
+      ? `${task.creator.first_name} ${task.creator.last_name || ''}`.trim()
+      : '—');
+}

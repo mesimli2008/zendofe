@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getUsers } from '../api'; // Loads the filtered team member list from Laravel.
 import ProfileAvatar from '../dahsboard/ProfileAvatar';
 import Header from '../components/Header'; // Shares the team page heading and header actions.
-import Pagination from '../components/Pagination';
+import '../components/pagination.css';
 import { getTaskDisplayDetails } from '../myTasks/taskDisplayDetails';
 import { isTaskOwner, isTeamLeadUser } from '../myTasks/taskPermissions';
 import './teamOverview.css';
 
-const ITEMS_PER_PAGE = 10;
+const ITEMS_PER_PAGE = 15;
 
 function getMemberName(member) {
   return String(member?.name || member?.full_name || [
@@ -367,14 +367,41 @@ export default function TeamOverview({
           {getEmptyMessage()}
         </p>
       )}
-      {!isPersonalView && (
-        <Pagination
-          totalItems={filteredMembers.length}
-          itemsPerPage={ITEMS_PER_PAGE}
-          currentPage={activePage}
-          onPageChange={setCurrentPage}
-          itemLabel="members"
-        />
+      {!isPersonalView && totalPages > 0 && (
+        <nav className="pagination" aria-label="members pagination" style={{ justifyContent: 'flex-end' }}>
+          <div className="pagination-controls">
+            <button
+              type="button"
+              aria-label="Previous page"
+              disabled={activePage === 1}
+              onClick={() => setCurrentPage(activePage - 1)}
+            >
+              &lt;
+            </button>
+            <div className="pagination-pages">
+              {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
+                <button
+                  type="button"
+                  key={page}
+                  aria-label={`Page ${page}`}
+                  aria-current={activePage === page ? 'page' : undefined}
+                  className={activePage === page ? 'active' : ''}
+                  onClick={() => setCurrentPage(page)}
+                >
+                  {page}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              aria-label="Next page"
+              disabled={activePage === totalPages}
+              onClick={() => setCurrentPage(activePage + 1)}
+            >
+              &gt;
+            </button>
+          </div>
+        </nav>
       )}
     </section>
   );

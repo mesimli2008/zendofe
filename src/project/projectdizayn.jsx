@@ -1,9 +1,30 @@
-import { useEffect, useRef } from 'react'; // Supports scoped Activity badge styling without changing the renderer.
+import { useEffect, useRef, useState } from 'react'; // Supports scoped Activity styling and the combined deadline field.
 import ProjectActivity from './project.activty';
 import ProjectFiles from './project.files';
 import Header from '../components/Header'; // Reuses the shared header and profile controls.
-import { getTodayDateInputValue } from '../dateUtils';
+import {
+  formatBakuDateTimeSlash,
+  formatIsoDateAsDayFirst,
+  parseDayFirstDate,
+} from '../dateUtils';
 import { isTaskOwner } from '../myTasks/taskPermissions';
+import { getTaskCreatorName } from '../myTasks/taskDisplayDetails';
+
+function formatDeadlineInputValue(date, time) {
+  const formattedDate = formatIsoDateAsDayFirst(date);
+  return formattedDate ? `${formattedDate} ${time || '00:00'}` : '';
+}
+
+function parseDeadlineInputValue(value) {
+  const match = String(value).match(/^(\d{2}\/\d{2}\/\d{4})\s+(\d{2}):(\d{2})$/);
+  if (!match) return null;
+
+  const date = parseDayFirstDate(match[1]);
+  const hours = Number(match[2]);
+  const minutes = Number(match[3]);
+  if (!date || hours > 23 || minutes > 59) return null;
+  return { date, time: `${match[2]}:${match[3]}` };
+}
 
 function ProjectDesign({
   tasks,
@@ -37,7 +58,6 @@ function ProjectDesign({
   setNoteInput, // Updates the pending note text.
   isReadingAttachments, // Prevents submitting before selected images finish Base64 conversion.
   isSaving, // Prevents duplicate Save changes submissions.
-  minimumDate,
   isEditDateInvalid,
   setEditForm,
   editError,
@@ -61,9 +81,9 @@ function ProjectDesign({
 }) {
 const attachmentInputRef = useRef(null);
 const projectPageRef = useRef(null); // Scopes Activity badge styling to this Projects page.
+const [deadlineInputValue, setDeadlineInputValue] = useState('');
+const [isDeadlineInputInvalid, setIsDeadlineInputInvalid] = useState(false);
 const isTeamLead = currentUser?.position?.toLowerCase().trim() === 'team lead'; // Enables full task editing only for Team Leads.
-const isMyTask = isTaskOwner(editingTask, currentUser); // Checks task ownership by id or assignee name.
-const canEditStatus = isTeamLead || isMyTask; // Allows status edits only for leads and task owners.
 const normalizedSearchTerm = searchTerm.trim().toLowerCase();
 const matchingActivities = activities.filter((activity) => (
   String(activity.taskTitle ?? '').toLowerCase().includes(normalizedSearchTerm)
@@ -71,6 +91,43 @@ const matchingActivities = activities.filter((activity) => (
 const projectFileTasks = (projectTasksForFiles ?? tasks).filter((task) => ( // Uses every project task for Files, regardless of board search.
   projectTasksForFiles != null || projectId == null || String(task.project_id ?? task.project?.id) === String(projectId) // Keeps fallback rows scoped to the current project.
 ));
+useEffect(() => {
+  setDeadlineInputValue(formatDeadlineInputValue(editForm.deadline, editForm.time));
+  setIsDeadlineInputInvalid(false);
+}, [editingTask?.id, editForm.deadline, editForm.time]);
+
+function handleDeadlineInputChange(event) {
+  const value = event.target.value;
+  setDeadlineInputValue(value);
+  setEditError('');
+
+  if (!value) {
+    setIsDeadlineInputInvalid(false);
+    setEditForm((current) => ({ ...current, deadline: '', time: '' }));
+    return;
+  }
+
+  const parsedValue = parseDeadlineInputValue(value);
+  setIsDeadlineInputInvalid(!parsedValue);
+  if (!parsedValue) return;
+
+  setEditForm((current) => ({
+    ...current,
+    deadline: parsedValue.date,
+    time: parsedValue.time,
+  }));
+}
+
+function handleTaskDetailsSubmit(event) {
+  if (deadlineInputValue && !parseDeadlineInputValue(deadlineInputValue)) {
+    event.preventDefault();
+    setIsDeadlineInputInvalid(true);
+    return;
+  }
+
+  handleEditSubmit(event);
+}
+
 useEffect(() => { // Applies the same status colors to both sides of Activity transitions.
   const activityStatusColors = { // Defines Activity badge colors by displayed status.
     'to do': { backgroundColor: '#f1f3f7', color: '#667085' }, // Gives To Do a light-gray background and gray text.
@@ -272,20 +329,21 @@ return (
               </button>
             </div>
 
-            <form noValidate className="project-edit-form" onSubmit={handleEditSubmit}>
+            <form noValidate className="project-edit-form" onSubmit={handleTaskDetailsSubmit}>
               {(editingTask.project?.name || editingTask.projectName) && (
                 <div className="project-edit-project-name">
                   <span className="project-edit-eyebrow">PROJECT NAME</span>
                   <strong>{editingTask.project?.name || editingTask.projectName}</strong>
                 </div>
               )}
-              {!isTeamLead && !isMyTask && ( // Explains limited note and image access for another user's task.
-                <p className="project-edit-permission-note">Başqasının tapşırığına yalnız qeyd və şəkil əlavə edə bilərsiniz</p> // States the permitted updates.
+              {!isTeamLead && (
+                <p className="project-edit-permission-note">Adi işçilər yalnız tapşırığın statusunu dəyişə bilər</p>
               )}
               <label htmlFor="project-edit-task-title">Task Name</label>
               <input
                 id="project-edit-task-title"
                 disabled={!isTeamLead /* Locks task names for ordinary users. */}
+                readOnly={!isTeamLead}
                 value={editForm.title}
                 onChange={(event) => {
                   setEditForm((current) => ({ ...current, title: event.target.value }));
@@ -296,41 +354,54 @@ return (
 
               {peoplePicker}
 
-              <div className="project-edit-form-row project-edit-datetime-row">
+              <div>
+                <label htmlFor="project-edit-created-by">Created People</label>
+                <input
+                  id="project-edit-created-by"
+                  value={getTaskCreatorName(editingTask)}
+                  readOnly
+                  disabled
+                />
+              </div>
+
+              <div className="project-edit-form-row">
                 <div>
-                  <label htmlFor="project-edit-deadline">Date</label>
+                  <label htmlFor="project-edit-created-at">Created At</label>
+                  <input
+                    id="project-edit-created-at"
+                    value={formatBakuDateTimeSlash(editingTask?.created_at)}
+                    readOnly
+                    disabled
+                  />
+                </div>
+                <div>
+                  <label htmlFor="project-edit-deadline">Deadline</label>
                   <input
                     id="project-edit-deadline"
-                    className={`task-date-input${isEditDateInvalid ? ' date-invalid' : ''}`}
-                    type="date"
-                    disabled={!isTeamLead /* Locks dates for ordinary users. */}
-                    min={minimumDate || getTodayDateInputValue()}
-                    value={editForm.deadline}
-                    aria-invalid={isEditDateInvalid}
-                    aria-describedby={isEditDateInvalid ? 'project-edit-date-error' : undefined}
-                    onChange={(event) => setEditForm((current) => ({
-                      ...current,
-                      deadline: event.target.value,
-                    }))}
+                    value={deadlineInputValue}
+                    onChange={handleDeadlineInputChange}
+                    placeholder="dd/mm/yyyy hh:mm"
+                    disabled={!isTeamLead}
+                    readOnly={!isTeamLead}
+                    aria-invalid={isDeadlineInputInvalid || isEditDateInvalid}
+                    aria-describedby={
+                      isDeadlineInputInvalid
+                        ? 'project-edit-deadline-error'
+                        : isEditDateInvalid
+                          ? 'project-edit-date-error'
+                          : undefined
+                    }
                   />
+                  {isDeadlineInputInvalid && (
+                    <span className="task-date-error" id="project-edit-deadline-error" role="alert">
+                      Enter the deadline as DD/MM/YYYY HH:mm.
+                    </span>
+                  )}
                   {isEditDateInvalid && (
                     <span className="task-date-error" id="project-edit-date-error" role="alert">
                       Please select today or a future date
                     </span>
                   )}
-                </div>
-                <div>
-                  <label htmlFor="project-edit-time">Time</label>
-                  <input
-                    id="project-edit-time"
-                    type="time"
-                    disabled={!isTeamLead /* Locks times for ordinary users. */}
-                    value={editForm.time}
-                    onChange={(event) => setEditForm((current) => ({
-                      ...current,
-                      time: event.target.value,
-                    }))}
-                  />
                 </div>
               </div>
 
@@ -356,8 +427,6 @@ return (
                   <label htmlFor="project-edit-status">Status</label>
                   <select
                     id="project-edit-status"
-                    disabled={!canEditStatus /* Allows only leads and owners to change status. */}
-                    style={!canEditStatus ? { appearance: 'none', backgroundImage: 'none' } : undefined} // Hides the locked status dropdown arrow for non-owners.
                     value={editForm.status}
                     onChange={(event) => setEditForm((current) => ({
                       ...current,
@@ -371,58 +440,62 @@ return (
                 </div>
               </div>
 
-              <div className="project-edit-note-heading">
-                <label htmlFor="project-edit-notes">Note about this task</label>
-                <button
-                  className="project-image-button"
-                  type="button"
-                  disabled={isSaving} // Prevents adding images after the submitted PUT has started.
-                  aria-label="Upload an image"
-                  title="Upload an image"
-                  onClick={() => attachmentInputRef.current?.click()}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="3" y="4" width="18" height="16" rx="2" />
-                    <circle cx="8.5" cy="9" r="1.5" />
-                    <path d="m4 17 5-5 3 3 3-4 5 6" />
-                  </svg>
-                </button>
-              </div>
-              <textarea
-                id="project-edit-notes"
-                rows="4"
-                disabled={isSaving} // Prevents editing a note after the submitted PUT has started.
-                value={noteInput}
-                onChange={(event) => setNoteInput(event.target.value)}
-              />
-              <input
-                id="project-edit-attachment"
-                type="file"
-                accept="image/*"
-                multiple
-                disabled={isSaving} // Prevents a new file selection during the PUT.
-                ref={attachmentInputRef}
-                className="project-image-input"
-                aria-hidden="true"
-                tabIndex="-1"
-                onChange={handleAttachmentChange}
-              />
-              {pendingAttachments.map((attachment, index) => (
-                <div className="project-edit-attachment-preview" key={`${attachment.name}-${index}`}>
-                  <img
-                    src={attachment.dataUrl}
-                    alt={attachment.name || 'Task attachment'}
+              {isTeamLead && (
+                <>
+                  <div className="project-edit-note-heading">
+                    <label htmlFor="project-edit-notes">Note about this task</label>
+                    <button
+                      className="project-image-button"
+                      type="button"
+                      disabled={isSaving}
+                      aria-label="Upload an image"
+                      title="Upload an image"
+                      onClick={() => attachmentInputRef.current?.click()}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="16" rx="2" />
+                        <circle cx="8.5" cy="9" r="1.5" />
+                        <path d="m4 17 5-5 3 3 3-4 5 6" />
+                      </svg>
+                    </button>
+                  </div>
+                  <textarea
+                    id="project-edit-notes"
+                    rows="4"
+                    disabled={isSaving}
+                    value={noteInput}
+                    onChange={(event) => setNoteInput(event.target.value)}
                   />
-                  <button
-                    type="button"
-                    disabled={isSaving} // Prevents changing pending uploads during the PUT.
-                    onClick={() => setPendingAttachments((current) => current.filter((_, attachmentIndex) => attachmentIndex !== index))}
-                  >
-                    {/* Removes this image from the pending upload batch. */}
-                    Remove image
-                  </button>
-                </div>
-              ))}
+                  <input
+                    id="project-edit-attachment"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={isSaving}
+                    ref={attachmentInputRef}
+                    className="project-image-input"
+                    aria-hidden="true"
+                    tabIndex="-1"
+                    onChange={handleAttachmentChange}
+                  />
+                  {pendingAttachments.map((attachment, index) => (
+                    <div className="project-edit-attachment-preview" key={`${attachment.name}-${index}`}>
+                      <img
+                        src={attachment.dataUrl}
+                        alt={attachment.name || 'Task attachment'}
+                      />
+                      <button
+                        type="button"
+                        disabled={isSaving}
+                        onClick={() => setPendingAttachments((current) => current.filter((_, attachmentIndex) => attachmentIndex !== index))}
+                      >
+                        {/* Removes this image from the pending upload batch. */}
+                        Remove image
+                      </button>
+                    </div>
+                  ))}
+                </>
+              )}
 
               {editError && <p className="project-task-error" role="alert">{editError}</p>}
 

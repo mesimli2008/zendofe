@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import './TaskTable.css';
+import '../components/pagination.css';
+import { formatBakuDateTimeSlash } from '../dateUtils';
 import { getTaskDisplayDetails } from './taskDisplayDetails';
 import { isTaskOwner, isTeamLeadUser } from './taskPermissions'; // Reuses shared ownership and role checks.
-import Pagination from '../components/Pagination';
 
 const priorities = ['High', 'Urgent', 'Medium', 'Low'];
 const ITEMS_PER_PAGE = 10;
@@ -74,6 +75,12 @@ function formatCreatedAt(value) {
   };
 }
 
+function formatCreatedAtInBaku(value) {
+  const match = formatBakuDateTimeSlash(value).match(/^(\d{2}\/\d{2}\/\d{4})(?:\s+(\d{2}:\d{2}))?$/);
+  if (!match) return { date: '—', time: '' };
+  return { date: match[1], time: match[2] || '' };
+}
+
 function TaskTable({
   tasks = [],
   currentUser,
@@ -83,6 +90,13 @@ function TaskTable({
   paginationResetKey,
 }) {
   const isTeamLead = isTeamLeadUser(currentUser); // Allows Team Leads to change any status and see delete actions.
+  const tableStyle = { width: '100%', minWidth: 0, tableLayout: 'fixed' };
+  const tableCellStyle = {
+    minWidth: 0,
+    padding: '8px 5px',
+    whiteSpace: 'normal',
+    overflowWrap: 'anywhere',
+  };
   const [currentPage, setCurrentPage] = useState(1);
   const rows = tasks.map((task, index) => {
     const { defaults, priority, date } = getTaskDisplayDetails(task, index);
@@ -106,19 +120,44 @@ function TaskTable({
 
   return (
     <div className="task-table-card">
-      <div className="task-table-scroll">
-        <table className="task-table">
+      <div className="task-table-scroll" style={{ overflowX: 'hidden' }}>
+        <table className="task-table" style={tableStyle}>
+          <colgroup>
+            {isTeamLead ? (
+              <>
+                <col style={{ width: '4%' }} />
+                <col style={{ width: '18%' }} />
+                <col style={{ width: '15%' }} />
+                <col style={{ width: '16%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '8%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '6%' }} />
+              </>
+            ) : (
+              <>
+              <col style={{ width: '5%' }} />
+              <col style={{ width: '23%' }} />
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '15%' }} />
+              <col style={{ width: '15%' }} />
+              <col style={{ width: '10%' }} />
+              <col style={{ width: '12%' }} />
+              </>
+            )}
+          </colgroup>
           <thead>
             <tr>
-              <th className="task-row-number-heading">#</th>
-              <th className="task-name-heading">Task Name</th>
-              <th>People</th>
-              <th>Priority</th>
-              <th className="task-created-by-heading">Created By</th>
-              <th className="task-created-at-heading">Created At</th>
-              <th>Deadline</th>
-              <th>Status</th>
-              {isTeamLead && <th>Actions</th> /* Hides the actions column from ordinary users. */}
+              <th className="task-row-number-heading" style={tableCellStyle}>#</th>
+              <th className="task-name-heading" style={tableCellStyle}>Task Name</th>
+              {isTeamLead && <th style={tableCellStyle}>People</th>}
+              <th className="task-created-by-heading" style={tableCellStyle}>Created People</th>
+              <th className="task-created-at-heading" style={tableCellStyle}>Created At</th>
+              <th style={tableCellStyle}>Deadline</th>
+              <th style={tableCellStyle}>Priority</th>
+              <th style={tableCellStyle}>Status</th>
+              {isTeamLead && <th style={tableCellStyle}>Actions</th> /* Hides the actions column from ordinary users. */}
             </tr>
           </thead>
           <tbody>
@@ -126,7 +165,10 @@ function TaskTable({
               const person = getPerson(getTaskDisplayDetails(task, index).person, defaults.people);
               const { time } = getTaskDisplayDetails(task, index);
               const rowNumber = ((activePage - 1) * ITEMS_PER_PAGE) + pageIndex + 1;
-              const createdAt = formatCreatedAt(task.created_at);
+              const createdAt = formatCreatedAtInBaku(task.created_at);
+              const deadline = formatCreatedAt(time ? `${date} ${time}` : date);
+              const creatorName = getCreatorName(task, currentUser) || '—';
+              const creator = creatorName === '—' ? null : getPerson(creatorName, defaults.people);
               const nextStatus = {
                 todo: 'in-progress',
                 'in-progress': 'done',
@@ -136,8 +178,8 @@ function TaskTable({
 
               return (
                 <tr key={task._rowKey ?? task.id ?? index}>
-                  <td className="task-row-number-cell">{rowNumber}</td>
-                  <td className="task-name-cell">
+                  <td className="task-row-number-cell" style={tableCellStyle}>{rowNumber}</td>
+                  <td className="task-name-cell" style={tableCellStyle}>
                     <button
                       className="task-title"
                       type="button"
@@ -150,42 +192,64 @@ function TaskTable({
                       <span className="task-project-name">{task.project.name}</span>
                     )}
                   </td>
-                  <td>
-                    <div className="task-person">
+                  {isTeamLead && <td style={tableCellStyle}>
+                    <div className="task-person" style={{ minWidth: 0, gap: '4px', whiteSpace: 'normal' }}>
                       {person.avatar ? (
-                        <img src={person.avatar} alt="" className="task-avatar" />
+                        <img src={person.avatar} alt="" className="task-avatar" style={{ flexShrink: 0 }} />
                       ) : (
                         <span
                           className={`task-avatar task-avatar-${person.color}`}
+                          style={{ flexShrink: 0 }}
                           aria-hidden="true"
                         >
                           {person.initials}
                         </span>
                       )}
-                      <span>{person.name}</span>
+                      <span style={{ maxWidth: '160px', whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.2 }}>
+                        {person.name}
+                      </span>
                     </div>
+                  </td>}
+                  <td className="task-created-by-cell" style={tableCellStyle}>
+                    {creator ? (
+                      <div className="task-person" style={{ minWidth: 0, gap: '4px', whiteSpace: 'normal' }}>
+                        <span
+                          className={`task-avatar task-avatar-${creator.color}`}
+                          style={{ flexShrink: 0 }}
+                          aria-hidden="true"
+                        >
+                          {creator.initials}
+                        </span>
+                        <span style={{ maxWidth: '160px', whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.2 }}>
+                          {creatorName}
+                        </span>
+                      </div>
+                    ) : '—'}
                   </td>
-                  <td>
-                    <span className={`task-badge priority-${priorities.includes(priority) ? priority.toLowerCase() : 'medium'}`}>
-                      {priority}
-                    </span>
-                  </td>
-                  <td className="task-created-by-cell">{getCreatorName(task, currentUser)}</td>
-                  <td className="task-created-at-cell">
-                    <div className="task-date">
+                  <td className="task-created-at-cell" style={tableCellStyle}>
+                    <div className="task-date" style={tableCellStyle}>
                       <span>{createdAt.date}</span>
                       <span>{createdAt.time}</span>
                     </div>
                   </td>
-                  <td>
-                    <div className="task-date">
-                      <span>{date}</span>
-                      <span>{time}</span>
+                  <td style={tableCellStyle}>
+                    <div className="task-date" style={tableCellStyle}>
+                      <span>{deadline.date}</span>
+                      <span>{deadline.time}</span>
                     </div>
                   </td>
-                  <td>
+                  <td style={tableCellStyle}>
+                    <span
+                      className={`task-badge priority-${priorities.includes(priority) ? priority.toLowerCase() : 'medium'}`}
+                      style={{ maxWidth: '100%', padding: '4px 5px', whiteSpace: 'normal', overflowWrap: 'anywhere' }}
+                    >
+                      {priority}
+                    </span>
+                  </td>
+                  <td style={tableCellStyle}>
                     <button
                       className={`task-badge task-status task-status-button status-${status}`}
+                      style={{ maxWidth: '100%', padding: '4px 5px', whiteSpace: 'normal', justifyContent: 'center' }}
                       type="button"
                       aria-label={`Mark ${task.title} as ${
                         nextStatus === 'todo' ? 'To Do' : nextStatus === 'done' ? 'done' : 'in progress'
@@ -197,15 +261,30 @@ function TaskTable({
                     </button>
                   </td>
                   {isTeamLead && ( // Renders an actions cell only for Team Leads.
-                    <td>
+                    <td style={tableCellStyle}>
                       {/* Keeps the delete control inside the lead-only actions column. */}
                       <button
                         className="task-delete-button"
                         type="button"
                         aria-label={`Delete ${task.title}`}
                         onClick={() => onDeleteTask?.(task)}
+                        style={{ padding: '5px 4px', whiteSpace: 'normal' }}
                       >
-                        Sil
+                        <svg
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          style={{
+                            width: '16px',
+                            height: '16px',
+                            fill: 'none',
+                            stroke: 'currentColor',
+                            strokeWidth: 1.8,
+                            strokeLinecap: 'round',
+                            strokeLinejoin: 'round',
+                          }}
+                        >
+                          <path d="M4 7h16M9 7V4h6v3m-9 0 1 14h10l1-14M10 11v6m4-6v6" />
+                        </svg>
                       </button>
                     </td>
                   )}
@@ -214,7 +293,7 @@ function TaskTable({
             })}
             {rows.length === 0 && (
               <tr>
-                <td className="task-table-empty" colSpan={isTeamLead ? 9 : 8}>
+                <td className="task-table-empty" colSpan={isTeamLead ? 9 : 7}>
                   {tasks.length === 0 ? 'No tasks to display.' : 'Seçilən filtrlərə uyğun task tapılmadı.'}
                 </td>
               </tr>
@@ -222,13 +301,42 @@ function TaskTable({
           </tbody>
         </table>
       </div>
-      <Pagination
-        totalItems={rows.length}
-        itemsPerPage={ITEMS_PER_PAGE}
-        currentPage={activePage}
-        onPageChange={setCurrentPage}
-        itemLabel="tasks"
-      />
+      {totalPages > 0 && (
+        <nav className="pagination" aria-label="tasks pagination" style={{ justifyContent: 'flex-end' }}>
+          <div className="pagination-controls">
+            <button
+              type="button"
+              aria-label="Previous page"
+              disabled={activePage === 1}
+              onClick={() => setCurrentPage(activePage - 1)}
+            >
+              &lt;
+            </button>
+            <div className="pagination-pages">
+              {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
+                <button
+                  type="button"
+                  key={page}
+                  aria-label={`Page ${page}`}
+                  aria-current={activePage === page ? 'page' : undefined}
+                  className={activePage === page ? 'active' : ''}
+                  onClick={() => setCurrentPage(page)}
+                >
+                  {page}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              aria-label="Next page"
+              disabled={activePage === totalPages}
+              onClick={() => setCurrentPage(activePage + 1)}
+            >
+              &gt;
+            </button>
+          </div>
+        </nav>
+      )}
     </div>
   );
 }

@@ -1,6 +1,11 @@
 import { useRef, useState } from 'react';
 import { GeneratedAvatar as SharedGeneratedAvatar } from '../dahsboard/ProfileAvatar';
 import Header from '../components/Header'; // Shares the team member heading structure.
+import { formatBakuDateTimeSlash } from '../dateUtils';
+import { getTaskCreatorName } from '../myTasks/taskDisplayDetails';
+
+const taskDetailLabelStyle = { fontSize: '13px', marginBottom: '6px' };
+const taskDetailValueStyle = { fontSize: '15px', fontWeight: 500, marginTop: '2px' };
 
 function GeneratedAvatar({ name }) {
   return (
@@ -66,7 +71,6 @@ export default function TeamDesign({
   isTeamLead, // Grants Team Leads full member-task access.
   canEditMemberTask, // Reuses the task ownership check for card actions.
   position,
-  email,
   tasks = [],
   visibleTasks = tasks,
   canManageMember = false,
@@ -158,9 +162,7 @@ export default function TeamDesign({
           />
         )}
         title={person /* Supplies the selected member's name. */}
-        subtitle={!isTeamLead && email
-          ? <>{position || 'Team member'}<span className="team-profile-email">{email}</span></>
-          : position || 'Team member' /* Preserves the existing position fallback. */}
+        subtitle={position || 'Team member' /* Preserves the existing position fallback. */}
         titleId={'team-page-title' /* Keeps the section's accessible heading reference. */}
         titleClassName={'team-member-intro' /* Retains the member intro styles. */}
         actions={(
@@ -271,62 +273,118 @@ export default function TeamDesign({
         </div>
         {visibleTasks.length > 0 ? (
           <ol className="team-task-list" aria-label={`${person} tasks`}>
-            {visibleTasks.map((task) => (
-              <li className="team-task-item" key={task.id}>
-                <article>
-                  <h2>{task.title}</h2>
-                  <dl className="team-task-details">
-                    <div><dt>Project</dt><dd>{task.project || '-'}</dd></div>
-                    <div>
-                      <dt>Status</dt>
-                      <dd>
-                        <span className={`team-task-status team-task-status-${task.statusCategory}`}>
-                          {task.status}
-                        </span>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Priority</dt>
-                      <dd>
-                        <span className={`team-task-priority${task.priorityCategory
-                          ? ` team-task-priority-${task.priorityCategory}`
-                          : ''}`}
+              {visibleTasks.map((task) => {
+                const taskRecord = task.record ?? task;
+                const hasDeadlineTime = /[T ]\d{2}:\d{2}/.test(String(taskRecord.due_date || ''));
+                const deadlineValue = hasDeadlineTime
+                  ? taskRecord.due_date
+                  : task.time
+                    ? `${task.date} ${task.time}`
+                    : taskRecord.due_date || task.date;
+
+                return (
+                  <li className="team-task-item" key={task.id}>
+                    <article
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '24px',
+                      }}
+                    >
+                      <div style={{ flex: '1 1 0%', minWidth: 0 }}>
+                        <h2>{task.title}</h2>
+                        <dl
+                          className="team-task-details"
+                          style={{
+                            gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
+                            gap: '16px',
+                          }}
                         >
-                          {task.priority || '-'}
-                        </span>
-                      </dd>
+                          <div>
+                            <dt style={taskDetailLabelStyle}>Project</dt>
+                            <dd style={taskDetailValueStyle}>{task.project || '-'}</dd>
+                          </div>
+                          <div>
+                            <dt style={taskDetailLabelStyle}>Status</dt>
+                            <dd style={taskDetailValueStyle}>
+                              <span className={`team-task-status team-task-status-${task.statusCategory}`}>
+                                {task.status}
+                              </span>
+                            </dd>
+                          </div>
+                          <div>
+                            <dt style={taskDetailLabelStyle}>Priority</dt>
+                            <dd style={taskDetailValueStyle}>
+                              <span className={`team-task-priority${task.priorityCategory
+                                ? ` team-task-priority-${task.priorityCategory}`
+                                : ''}`}
+                              >
+                                {task.priority || '-'}
+                              </span>
+                            </dd>
+                          </div>
+                          <div>
+                            <dt style={taskDetailLabelStyle}>Created By</dt>
+                            <dd style={taskDetailValueStyle}>{getTaskCreatorName(taskRecord)}</dd>
+                          </div>
+                          <div>
+                            <dt style={taskDetailLabelStyle}>Created At</dt>
+                            <dd style={taskDetailValueStyle}>
+                              {formatBakuDateTimeSlash(taskRecord.created_at) || '-'}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt style={taskDetailLabelStyle}>Deadline</dt>
+                            <dd style={taskDetailValueStyle}>{formatBakuDateTimeSlash(deadlineValue) || '-'}</dd>
+                          </div>
+                        </dl>
                     </div>
-                    <div><dt>Date</dt><dd>{task.date || '-'}</dd></div>
-                    <div><dt>Time</dt><dd>{task.time || '-'}</dd></div>
-                    <div className="team-task-card-actions" role="group" aria-label={`${task.title} actions`}>
-                      {canEditMemberTask(task.record) && ( // Hides task editing from non-leads viewing another profile.
-                        <button
-                          type="button"
-                          aria-label={`Edit ${task.title}`}
-                          onClick={() => onEditTask?.(task.record)}
+
+                      {(canEditMemberTask(task.record) || isTeamLead) && (
+                        <div
+                          className="team-task-card-actions"
+                          role="group"
+                          aria-label={`${task.title} actions`}
+                          style={{
+                            position: 'static',
+                            display: 'flex',
+                            flexShrink: 0,
+                            alignItems: 'center',
+                            justifyContent: 'flex-end',
+                            gap: '8px',
+                            transform: 'translateY(4px)',
+                          }}
                         >
-                          <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="m4 16.5-.8 4.3 4.3-.8L19.7 7.8a2.1 2.1 0 0 0-3-3L4 16.5Z" />
-                            <path d="m14.8 6.7 3 3" />
-                          </svg>
-                        </button>
+                          {canEditMemberTask(task.record) && (
+                            <button
+                              type="button"
+                              aria-label={`Edit ${task.title}`}
+                              onClick={() => onEditTask?.(task.record)}
+                            >
+                              <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="m4 16.5-.8 4.3 4.3-.8L19.7 7.8a2.1 2.1 0 0 0-3-3L4 16.5Z" />
+                                <path d="m14.8 6.7 3 3" />
+                              </svg>
+                            </button>
+                          )}
+                          {isTeamLead && (
+                            <button
+                              type="button"
+                              aria-label={`Delete ${task.title}`}
+                              onClick={() => onDeleteTask?.(task.record)}
+                            >
+                              <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M4 7h16M9 7V4h6v3m-9 0 1 14h10l1-14M10 11v6m4-6v6" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
                       )}
-                      {isTeamLead && ( // Renders member task delete controls only for Team Leads.
-                        <button
-                          type="button"
-                          aria-label={`Delete ${task.title}`}
-                          onClick={() => onDeleteTask?.(task.record)}
-                        >
-                          <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M4 7h16M9 7V4h6v3m-9 0 1 14h10l1-14M10 11v6m4-6v6" />
-                          </svg>
-                        </button>
-                      )}
-                    </div>
-                  </dl>
-                </article>
-              </li>
-            ))}
+                    </article>
+                  </li>
+              );
+            })}
           </ol>
         ) : (
           <p className="dashboard-empty-state">

@@ -14,7 +14,7 @@ afterEach(() => jest.restoreAllMocks()); // Restores request spies after each te
 
 test('debounces Board searches through the project tasks API', async () => { // Verifies Board search is server-side and debounced.
   getProjectActivities.mockResolvedValue([]); // Avoids unrelated activity requests during the Board search test.
-  const searchResults = [{ id: 8, title: 'Backend launch result', status: 'todo' }]; // Supplies the backend's matching task.
+  const searchResults = [{ id: 8, project_id: 5, title: 'Backend launch result', status: 'todo' }]; // Supplies the backend's matching task.
   const getTasksSpy = jest.spyOn(jest.requireMock('../api'), 'getTasks').mockImplementation(({ search }) => Promise.resolve(search ? searchResults : [])); // Returns backend results only for an active query.
   const tasks = [{ id: 1, title: 'Local launch result', status: 'todo' }]; // Provides a different local task to prove client filtering is not used.
   const { container } = render(<Projects projects={[{ id: 5, name: 'Launch' }]} tasks={tasks} />); // Renders a project with an available API scope.
@@ -47,6 +47,27 @@ test('board column counts render as separate badges beside their headings', () =
   });
 });
 
+test('shows project creator and date without the project description', () => {
+  getProjectActivities.mockResolvedValue([]);
+  jest.spyOn(jest.requireMock('../api'), 'getTasks').mockResolvedValue([]);
+  render(
+    <Projects
+      projects={[{
+        id: 5,
+        name: 'Website Redesign',
+        description: 'Totam molestiae molestiae.',
+        creator_name: 'Ada Lovelace',
+        created_at: '2026-12-05 16:25:00',
+      }]}
+    />
+  );
+
+  expect(screen.getByRole('heading', { name: 'Website Redesign' })).toBeInTheDocument();
+  expect(screen.getByText('Created by: Ada Lovelace')).toBeInTheDocument();
+  expect(screen.getByText('Created at: 05/12/2026 16:25')).toBeInTheDocument();
+  expect(screen.queryByText('Totam molestiae molestiae.')).not.toBeInTheDocument();
+});
+
 test('shows every project board task without pagination', () => {
   getProjectActivities.mockResolvedValue([]);
   const tasks = Array.from({ length: 11 }, (_, index) => ({
@@ -63,7 +84,23 @@ test('shows every project board task without pagination', () => {
   expect(screen.queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument();
 });
 
-test('project task details show its project name at the top', () => {
+test('shows only tasks belonging to the displayed project', () => {
+  getProjectActivities.mockResolvedValue([]);
+  render(
+    <Projects
+      projects={[{ id: 5, name: 'Launch' }]}
+      tasks={[
+        { id: 1, project_id: 5, title: 'Launch task', status: 'todo' },
+        { id: 2, project_id: 8, title: 'Other project task', status: 'todo' },
+      ]}
+    />
+  );
+
+  expect(screen.getByRole('button', { name: 'View details for Launch task' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'View details for Other project task' })).not.toBeInTheDocument();
+});
+
+test('project task details show project and creator metadata and a day-first deadline', () => {
   render(
     <Projects
       tasks={[{
@@ -71,6 +108,9 @@ test('project task details show its project name at the top', () => {
         title: 'Review landing page',
         projectName: 'Brand Refresh',
         status: 'todo',
+        due_date: '2026-12-10 14:30:00',
+        creator_name: 'Former Teammate',
+        created_at: '2026-12-05 16:10:00',
       }]}
       currentUser={{ id: 9, position: 'Team Lead' }}
     />
@@ -81,9 +121,12 @@ test('project task details show its project name at the top', () => {
   const dialog = screen.getByRole('dialog');
   expect(dialog.querySelector('.project-edit-form .project-edit-project-name')).toBeInTheDocument();
   expect(dialog.querySelector('.project-edit-project-name').nextElementSibling).toHaveTextContent(
-    'Task Name'
+    'CREATED BY'
   );
   expect(within(dialog).getByText('Brand Refresh')).toBeInTheDocument();
+  expect(within(dialog).getByText('Former Teammate')).toBeInTheDocument();
+  expect(within(dialog).getByText('05/12/2026 16:10')).toBeInTheDocument();
+  expect(within(dialog).getByLabelText('Date')).toHaveValue('10/12/2026');
 });
 
 test('hides Board task creation from all users and keeps delete Team Lead-only', () => { // Verifies board actions follow their role visibility rules.
@@ -226,7 +269,7 @@ test('saving task details selects an existing person and updates all editable fi
 
   fireEvent.change(details.getByLabelText('People'), { target: { value: 'Jamie Lee' } });
   fireEvent.change(details.getByLabelText('Priority'), { target: { value: 'High' } });
-  fireEvent.change(details.getByLabelText('Date'), { target: { value: '2026-12-01' } });
+  fireEvent.change(details.getByLabelText('Date'), { target: { value: '01/12/2026' } });
   fireEvent.change(details.getByLabelText('Time'), { target: { value: '14:45' } });
   fireEvent.change(details.getByLabelText('Status'), { target: { value: 'in-progress' } });
   fireEvent.click(details.getByRole('button', { name: 'Save changes' }));
@@ -273,8 +316,9 @@ test('rejects changing a task deadline to a date before today', () => {
   fireEvent.click(screen.getByRole('button', { name: 'View details for Prepare launch plan' }));
   const details = within(screen.getByRole('dialog'));
   const dateInput = details.getByLabelText('Date');
-  expect(dateInput).toHaveAttribute('min', today);
-  fireEvent.change(dateInput, { target: { value: yesterday } });
+  expect(dateInput).toHaveAttribute('placeholder', 'dd/mm/yyyy');
+  const yesterdayDayFirst = `${String(yesterdayDate.getDate()).padStart(2, '0')}/${String(yesterdayDate.getMonth() + 1).padStart(2, '0')}/${yesterdayDate.getFullYear()}`;
+  fireEvent.change(dateInput, { target: { value: yesterdayDayFirst } });
   fireEvent.click(details.getByRole('button', { name: 'Save changes' }));
 
   expect(onEditTask).not.toHaveBeenCalled();

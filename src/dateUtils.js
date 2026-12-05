@@ -78,3 +78,7 @@ export function formatBakuDateTime(value) {
   const dateParts = Object.fromEntries(parts.map((part) => [part.type, part.value])); // Indexes date parts by their format tokens.
   return `${dateParts.day}.${dateParts.month}.${dateParts.year} ${dateParts.hour}:${dateParts.minute}`; // Returns the requested Bakı display format.
 }
+
+export function formatBakuDateTimeSlash(value) {
+  return formatBakuDateTime(value).replace(/^(\d{2})\.(\d{2})\.(\d{4})/, '$1/$2/$3');
+}

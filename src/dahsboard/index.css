@@ -1279,6 +1279,14 @@ body {
     font-size: 16px;
 }
 
+.team-task-item article {
+    position: relative;
+}
+
+.team-task-card-with-actions h2 {
+    padding-right: 76px;
+}
+
 .team-task-details {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -1304,6 +1312,9 @@ body {
 }
 
 .team-task-card-actions {
+    position: absolute;
+    top: 0;
+    right: 0;
     display: flex;
     align-items: flex-end;
     justify-content: flex-end;
