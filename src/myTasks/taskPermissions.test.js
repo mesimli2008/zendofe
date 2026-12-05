@@ -3,6 +3,8 @@ import { isTaskOwner, isTeamLeadUser } from './taskPermissions'; // Tests shared
 test('recognizes Team Lead roles case-insensitively and ignores task ownership', () => { // Verifies only the normalized role grants delete permission.
   expect(isTeamLeadUser({ role: 'team_lead' })).toBe(true); // Recognizes the API's canonical Team Lead role.
   expect(isTeamLeadUser({ role: 'employee', position: 'Team Lead' })).toBe(false); // Gives an explicit API role precedence over legacy position data.
+  expect(isTeamLeadUser({ role: 'team_lead', is_team_lead: false })).toBe(false); // Denies Team Lead access when the explicit flag is false.
+  expect(isTeamLeadUser({ is_team_lead: true })).toBe(true); // Recognizes the explicit API Team Lead flag.
   expect(isTeamLeadUser({ position: ' Team Lead ' })).toBe(true); // Trims spaces around the role.
   expect(isTeamLeadUser({ position: 'TEAM LEAD' })).toBe(true); // Ignores role casing.
   expect(isTeamLeadUser({ id: 7, position: 'Employee' })).toBe(false); // Denies ordinary users even when they own tasks.

@@ -478,7 +478,7 @@ export default function DashboardDesign({
               currentUserId={user?.id}
               onMarkNotificationsRead={handleMarkNotificationsRead}
               onOpenTask={openTaskFromPersonalPanel}
-              canAddMember={true /* Allows every signed-in user to add ordinary employees. */}
+              canAddMember={isTeamLead /* Restricts member creation to Team Leads. */}
               onAddMember={openNewPersonModal}
               onSelectMember={(person) => {
                 updateSelectedTeamPerson(person);
@@ -519,13 +519,15 @@ export default function DashboardDesign({
               <p>Here's what's happening with your tasks today.</p>
             </div>
             <div className="content-actions">
-              <button
-                className="content-button light"
-                type="button"
-                onClick={openNewPersonModal}
-              >
-                <span>+</span> New People
-              </button>
+              {isTeamLead && (
+                <button
+                  className="content-button light"
+                  type="button"
+                  onClick={openNewPersonModal}
+                >
+                  <span>+</span> New People
+                </button>
+              )}
               <button
                 className="content-button dark"
                 type="button"
@@ -1150,7 +1152,7 @@ export default function DashboardDesign({
           </section>
         </div>
       )}
-      {isNewPersonModalOpen && (
+      {isTeamLead && isNewPersonModalOpen && (
         <div className="new-task-modal-backdrop">
           <section
             className="new-task-modal"

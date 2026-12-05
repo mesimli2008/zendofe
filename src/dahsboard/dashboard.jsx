@@ -543,6 +543,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   }
 
   function openNewPersonModal() {
+    if (!isTeamLeadUser(user)) return;
     setNewPersonFirstName('');
     setNewPersonLastName('');
     setNewPersonEmail('');
@@ -559,6 +560,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
 
   async function handleCreatePerson(event) {
     event.preventDefault();
+    if (!isTeamLeadUser(user)) return;
     const firstName = newPersonFirstName.trim();
     const lastName = newPersonLastName.trim();
     const email = newPersonEmail.trim();

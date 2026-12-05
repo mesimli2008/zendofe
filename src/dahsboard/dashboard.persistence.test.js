@@ -232,46 +232,25 @@ test('requires every person field and avoids posting until all fields are filled
   await waitFor(() => expect(requests.some(({ url, options }) => url === `${API_BASE_URL}/users` && options.method === 'POST')).toBe(true)); // Confirms valid values are sent to the API.
 });
 
-test('employees cannot create Team Leads but can add regular employees', async () => {
+test('ordinary employees can create tasks but cannot open the add-person UI', async () => {
   const requests = [];
   global.fetch = jest.fn(async (url, options = {}) => {
     requests.push({ url, options });
-    const data = options.method === 'POST'
-      ? { id: 9, ...JSON.parse(options.body) }
-      : [];
-    return { ok: true, status: 200, json: async () => ({ data }) };
+    return { ok: true, status: 200, json: async () => ({ data: [] }) };
   });
 
   window.location.hash = '#dashboard';
   render(<Dashboard user={{ id: 8, name: 'Regular Employee', role: 'employee', token: 'employee-token' }} onLogout={() => {}} onUserUpdate={() => {}} />);
-  fireEvent.click(await screen.findByRole('button', { name: /New People/ }));
-
-  const dialog = screen.getByRole('dialog', { name: 'Add a new person' });
-  fireEvent.change(within(dialog).getByLabelText('First name'), { target: { value: 'New' } });
-  fireEvent.change(within(dialog).getByLabelText('Last name'), { target: { value: 'Lead' } });
-  fireEvent.change(within(dialog).getByLabelText('Email'), { target: { value: 'new.lead@example.com' } });
-  const position = within(dialog).getByLabelText('Position');
-  const teamLeadOption = within(position).getByRole('option', { name: 'Team Lead' });
-  expect(teamLeadOption).toBeDisabled();
-
-  fireEvent.change(position, { target: { value: 'Team Lead' } });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Add person' }));
-  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Yalnız Team Lead yeni Team Lead əlavə edə bilər.');
-  expect(requests.filter(({ url, options }) => url === `${API_BASE_URL}/users` && options.method === 'POST')).toHaveLength(0);
-
-  fireEvent.change(position, { target: { value: 'Frontend Developer' } });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Add person' }));
-  await waitFor(() => expect(requests.some(({ url, options }) => url === `${API_BASE_URL}/users` && options.method === 'POST')).toBe(true));
-  const createRequest = requests.find(({ url, options }) => url === `${API_BASE_URL}/users` && options.method === 'POST');
-  expect(JSON.parse(createRequest.options.body)).toEqual({
-    first_name: 'New',
-    last_name: 'Lead',
-    email: 'new.lead@example.com',
-    position: 'Frontend Developer',
-    role: 'employee',
-  });
-  expect(await screen.findByRole('status')).toHaveTextContent('İşçiyə parol təyin etmə linki Gmail-ə göndərildi');
+  expect(await screen.findByRole('button', { name: /New Task/ })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /New People/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('dialog', { name: 'Add a new person' })).not.toBeInTheDocument();
+
+  window.location.hash = '#team';
+  fireEvent(window, new Event('hashchange'));
+  expect(await screen.findByRole('heading', { name: 'Team' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Add Member' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: 'Add a new person' })).not.toBeInTheDocument();
+  expect(requests.filter(({ url, options }) => url === `${API_BASE_URL}/users` && options.method === 'POST')).toHaveLength(0);
 });
 
 test('Team Leads can create a Team Lead from the Team Add Member modal', async () => {
