@@ -381,6 +381,16 @@
     white-space: nowrap;
 }
 
+.team-overview-email {
+    max-width: 100%;
+    overflow: hidden;
+    margin-top: 4px;
+    color: #9298a5;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .team-overview-member-summary {
     display: flex;
     align-items: center;

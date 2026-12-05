@@ -21,6 +21,11 @@ export function formatDayFirstDateInput(value) {
   return `${digits.slice(0, 2)}/${month}/${digits.slice(4)}`;
 }
 
+export function formatIsoDateAsDayFirst(value) {
+  const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
+}
+
 export function parseDayFirstDate(value) {
   if (!value) return '';
 

@@ -1705,17 +1705,18 @@
 
   .projects-header {
     min-height: 58px;
+    gap: 8px;
     padding: 10px 14px;
   }
 
-  .projects-header-search {
-    height: 40px;
+  .projects-header-user {
+    display: none;
   }
 
-  .project-columns {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    padding: 14px;
+  .projects-header-search {
+    width: auto;
+    height: 40px;
+    flex: 1;
   }
 
   .website h2,
@@ -1723,6 +1724,36 @@
   .project-buttons {
     margin-left: 14px;
     margin-right: 14px;
+  }
+
+  .project-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .project-column {
+    min-width: 0;
+    max-height: 320px;
+    padding: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .project-task-details,
+  .project-edit-form-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-column-heading {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    background: #e5e7eb;
+  }
+
+  .project-modal-backdrop {
+    padding: 10px;
   }
 
   .project-edit-modal,

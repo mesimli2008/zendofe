@@ -173,10 +173,18 @@ test('preserves a 403 status so delete callers can show an authorization error',
   await expect(deleteTask(12, 7)).rejects.toMatchObject({ status: 403 }); // Exposes forbidden status to the page handler.
 });
 
-test('sends the active user id with user delete requests', async () => { // Verifies user deletion carries its middleware identity.
+test('sends the active user id and task assignments with user delete requests', async () => { // Verifies task reassignment data and middleware identity are sent together.
   global.fetch.mockResolvedValueOnce({ ok: true, status: 204 }); // Returns successful deletion.
-  await deleteUser(23, 7); // Deletes a user as the current Team Lead.
-  expect(global.fetch).toHaveBeenCalledWith(`${API_BASE_URL}/users/23`, expect.objectContaining({ method: 'DELETE', headers: expect.objectContaining({ 'X-User-Id': '7' }) })); // Confirms the identity header.
+  const taskAssignments = [{ task_id: 12, new_user_id: 9 }];
+  await deleteUser(23, 7, taskAssignments); // Deletes a user and assigns their task as the current Team Lead.
+  expect(global.fetch).toHaveBeenCalledWith(
+    `${API_BASE_URL}/users/23`,
+    expect.objectContaining({
+      method: 'DELETE',
+      headers: expect.objectContaining({ 'X-User-Id': '7' }),
+      body: JSON.stringify({ task_assignments: taskAssignments }),
+    })
+  ); // Confirms the identity header and reassignment payload.
 });
 
 test('adds the stored token to task delete requests', async () => {

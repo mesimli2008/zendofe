@@ -47,6 +47,22 @@ test('board column counts render as separate badges beside their headings', () =
   });
 });
 
+test('shows every project board task without pagination', () => {
+  getProjectActivities.mockResolvedValue([]);
+  const tasks = Array.from({ length: 11 }, (_, index) => ({
+    id: index + 1,
+    title: `Board task ${index + 1}`,
+    status: 'todo',
+    priority: 'Medium',
+  }));
+  render(<Projects tasks={tasks} />);
+
+  expect(screen.getByRole('button', { name: 'View details for Board task 10' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'View details for Board task 11' })).toBeInTheDocument();
+  expect(screen.queryByText('Showing 1-10 of 11 tasks')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument();
+});
+
 test('project task details show its project name at the top', () => {
   render(
     <Projects

@@ -1,6 +1,13 @@
 import SidebarDesign from './sidebardesign';
 
-export default function Sidebar({ currentPage, setCurrentPage, onLogout, mobileOpen, onMobileClose }) {
+export default function Sidebar({
+  currentPage,
+  currentUser,
+  setCurrentPage,
+  onLogout,
+  mobileOpen,
+  onMobileClose,
+}) {
   function navigateToPage(page) {
     setCurrentPage(page);
     onMobileClose?.();
@@ -14,6 +21,7 @@ export default function Sidebar({ currentPage, setCurrentPage, onLogout, mobileO
   return (
     <SidebarDesign
       currentPage={currentPage}
+      currentUser={currentUser}
       onNavigateToPage={navigateToPage}
       onLogout={handleLogout}
       mobileOpen={mobileOpen}

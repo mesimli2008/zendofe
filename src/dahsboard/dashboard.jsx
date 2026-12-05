@@ -55,16 +55,21 @@ function getTaskStatus(task) {
 
 const DASHBOARD_PAGES = new Set(['dashboard', 'tasks', 'projects', 'team', 'team-member']);
 
-function getInitialPage() {
+function resolvePageForUser(page, currentUser) {
+  const nextPage = DASHBOARD_PAGES.has(page) ? page : 'dashboard';
+  return nextPage === 'team' && !isTeamLeadUser(currentUser) ? 'team-member' : nextPage;
+}
+
+function getInitialPage(currentUser) {
   const page = window.location.hash.replace(/^#/, '');
-  return DASHBOARD_PAGES.has(page) ? page : 'dashboard';
+  return resolvePageForUser(page, currentUser);
 }
 
 function Dashboard({ user, onLogout, onUserUpdate }) {
-  const [currentPage, setCurrentPageState] = useState(getInitialPage);
+  const [currentPage, setCurrentPageState] = useState(() => getInitialPage(user));
 
   function setCurrentPage(page) {
-    const nextPage = DASHBOARD_PAGES.has(page) ? page : 'dashboard';
+    const nextPage = resolvePageForUser(page, user);
     setCurrentPageState(nextPage);
     if (window.location.hash !== `#${nextPage}`) {
       window.location.hash = nextPage;
@@ -74,12 +79,16 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   useEffect(() => {
     function restorePageFromHash() {
       const page = window.location.hash.replace(/^#/, '');
-      setCurrentPageState(DASHBOARD_PAGES.has(page) ? page : 'dashboard');
+      const nextPage = resolvePageForUser(page, user);
+      setCurrentPageState(nextPage);
+      if (window.location.hash !== `#${nextPage}`) {
+        window.location.hash = nextPage;
+      }
     }
 
     window.addEventListener('hashchange', restorePageFromHash);
     return () => window.removeEventListener('hashchange', restorePageFromHash);
-  }, []);
+  }, [user]);
   const [localToday, setLocalToday] = useState(() => new Date());
   const [tasks, setTasks] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -93,7 +102,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const [isCreatingTask, setIsCreatingTask] = useState(false);
   const isCreatingTaskRef = useRef(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
-  const [newTaskProjectId, setNewTaskProjectId] = useState(''); // Preserves the project-board context when a task is created there.
+  const [newTaskProjectId, setNewTaskProjectId] = useState(''); // Stores the selected project for task creation.
   const [newTaskPeople, setNewTaskPeople] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState('Medium');
   const [newTaskStatus, setNewTaskStatus] = useState('todo');
@@ -103,17 +112,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false);
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const isCreatingProjectRef = useRef(false);
-  const createdProjectRef = useRef(null);
   const [newProjectName, setNewProjectName] = useState('');
-  const [newProjectTasks, setNewProjectTasks] = useState([{
-    key: 'project-task-0',
-    title: '',
-    people: '',
-  }]);
-  const nextProjectTaskKey = useRef(1);
-  const [newProjectPriority, setNewProjectPriority] = useState('Medium');
-  const [newProjectDate, setNewProjectDate] = useState('');
-  const [newProjectTime, setNewProjectTime] = useState('');
+  const [newProjectDeadline, setNewProjectDeadline] = useState('');
   const [newProjectError, setNewProjectError] = useState('');
   const [customPeople, setCustomPeople] = useState([]);
   const [isNewPersonModalOpen, setIsNewPersonModalOpen] = useState(false);
@@ -142,25 +142,29 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const availablePeople = tasks
     .map((task, index) => getTaskDisplayDetails(task, index).person)
     .concat(customPeople.map(getPersonName))
+    .concat(!isTeamLeadUser(user) ? [user?.name || user?.full_name || user?.email].filter(Boolean) : [])
     .reduce((people, person) => {
       if (person && !people.some((existing) => existing.toLowerCase() === person.toLowerCase())) {
         people.push(person);
       }
       return people;
     }, []);
-  const completedTaskCount = tasks.filter((task) => (
+  const dashboardTasks = isTeamLeadUser(user)
+    ? tasks
+    : tasks.filter((task) => isTaskOwner(task, user));
+  const completedTaskCount = dashboardTasks.filter((task) => (
     task.completed || ['done', 'complete', 'completed'].includes(
       String(task.status || '').toLowerCase()
     )
   )).length;
   
-  const completionRate = tasks.length === 0
+  const completionRate = dashboardTasks.length === 0
     ? 0
-    : Math.round((completedTaskCount / tasks.length) * 100);
+    : Math.round((completedTaskCount / dashboardTasks.length) * 100);
   const todayYear = localToday.getFullYear();
   const todayMonth = localToday.getMonth() + 1;
   const todayDay = localToday.getDate();
-  const dueTodayCount = tasks.filter((task) => {
+  const dueTodayCount = dashboardTasks.filter((task) => {
     const createdAt = task.created_at || task.createdAt || task._localCreatedAt;
     if (!createdAt) return false;
     const createdDate = new Date(createdAt);
@@ -295,11 +299,15 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     event.preventDefault();
     const title = newTaskTitle.trim();
     const parsedTaskDate = parseDayFirstDate(newTaskDate);
-    const selectedProject = projects.find((project) => String(project.id) === String(newTaskProjectId)); // Uses a project only when creation started from its board.
+    const selectedProject = projects.find((project) => String(project.id) === String(newTaskProjectId)); // Resolves the selected project to its API record.
     const selectedPerson = availablePeople.find((person) => person.toLowerCase() === newTaskPeople.trim().toLowerCase()); // Resolves the selected assignee name.
 
     if (!title) {
       setNewTaskError('Task title is required.');
+      return;
+    }
+    if (!selectedProject) {
+      setNewTaskError('Zəhmət olmasa layihə seçin.');
       return;
     }
     if (!selectedPerson) { // Prevents creating a task without a valid assignee.
@@ -340,20 +348,29 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       const selectedUser = customPeople.find(
         (person) => getPersonName(person).toLowerCase() === selectedPerson?.toLowerCase()
       );
+      const isTeamLead = isTeamLeadUser(user);
+      const taskOwner = isTeamLead ? selectedUser : (user?.id != null ? user : selectedUser);
+      const taskOwnerId = isTeamLead
+        ? selectedUser?.id ?? null
+        : user?.id ?? selectedUser?.id ?? null;
+      if (!isTeamLead && taskOwnerId == null) {
+        setNewTaskError('Aktiv istifadəçinin ID-si tapılmadı; şəxsi tapşırıq yaratmaq mümkün olmadı.');
+        return;
+      }
       const taskPayload = {
         title,
         status: newTaskStatus,
         priority: newTaskPriority,
         due_date: formatDueDate(parsedTaskDate, newTaskTime),
-        user_id: selectedUser?.id ?? null,
-        project_id: selectedProject?.id ?? null, // Keeps board-created tasks linked and other tasks unassigned.
+        user_id: taskOwnerId,
+        project_id: selectedProject.id, // Sends the required selected project id.
       };
       const localCreatedAt = new Date();
       const savedTask = await createTask(taskPayload);
       const taskWithServerData = {
         ...taskPayload,
         ...savedTask,
-        user: savedTask.user || selectedUser || null,
+        user: savedTask.user || taskOwner || null,
         project: savedTask.project || selectedProject || null, // Keeps project details when the task was created from a project board.
         time: newTaskTime,
         _localCreatedAt: localCreatedAt,
@@ -383,18 +400,9 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     setNewTaskError('');
   }
 
-  function openNewProjectModal(defaultPerson = '') {
-    createdProjectRef.current = null;
+  function openNewProjectModal() {
     setNewProjectName('');
-    nextProjectTaskKey.current = 1;
-    setNewProjectTasks([{
-      key: 'project-task-0',
-      title: '',
-      people: defaultPerson,
-    }]);
-    setNewProjectPriority('Medium');
-    setNewProjectDate('');
-    setNewProjectTime('');
+    setNewProjectDeadline('');
     setNewProjectError('');
     setIsNewProjectModalOpen(true);
   }
@@ -404,52 +412,21 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     setNewProjectError('');
   }
 
-  function addNewProjectTask(defaultPerson = '') {
-    setNewProjectTasks((currentTasks) => [
-      ...currentTasks,
-      {
-        key: `project-task-${nextProjectTaskKey.current++}`,
-        title: '',
-        people: defaultPerson,
-      },
-    ]);
-  }
-
   async function handleCreateProject(event) {
     event.preventDefault();
     const projectName = newProjectName.trim();
-    const projectTasks = newProjectTasks.map((task) => ({
-      key: task.key,
-      title: task.title.trim(),
-      people: task.people.trim(),
-    })).filter((task) => task.title);
+    const parsedDeadline = parseDayFirstDate(newProjectDeadline);
 
     if (!projectName) {
       setNewProjectError('Project name is required.');
       return;
     }
-    if (isDateBeforeToday(newProjectDate)) {
+    if (newProjectDeadline && !parsedDeadline) {
+      setNewProjectError('Enter a valid deadline in DD/MM/YYYY format.');
       return;
     }
-    if (Boolean(newProjectDate) !== Boolean(newProjectTime)) {
-      setNewProjectError('Select both a date and a time for the due date.');
-      return;
-    }
-
-    const invalidPerson = projectTasks.some((task) => (
-      task.people
-      && !availablePeople.some((person) => person.toLowerCase() === task.people.toLowerCase())
-    ));
-    if (invalidPerson) {
-      setNewProjectError('Select a person from the existing people list.');
-      return;
-    }
-    if (newProjectTime && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(newProjectTime)) {
-      setNewProjectError('Enter a valid time in 24-hour format (HH:MM).');
-      return;
-    }
-    if (newProjectTime === '00:00') {
-      setNewProjectError('Select a time other than 00:00.');
+    if (isDateBeforeToday(parsedDeadline)) {
+      setNewProjectError('Please select today or a future deadline.');
       return;
     }
 
@@ -459,80 +436,15 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     setIsCreatingProject(true);
 
     try {
-      const savedProject = createdProjectRef.current?.name === projectName
-        ? createdProjectRef.current.project
-        : await createProject({ name: projectName });
-      if (createdProjectRef.current?.project !== savedProject) {
-        projectMutationVersion.current += 1;
-        createdProjectRef.current = { name: projectName, project: savedProject };
-        setProjects((currentProjects) => [
-          ...currentProjects.filter((project) => String(project.id) !== String(savedProject.id)),
-          savedProject,
-        ]);
-      }
-      if (projectTasks.length > 0 && savedProject.id == null) {
-        throw new Error('Layihə yaradıldı, amma server ID-si olmadığı üçün tapşırıqları qoşmaq mümkün olmadı.');
-      }
-      const results = await Promise.all(projectTasks.map(async (task) => {
-        try {
-          const selectedUser = customPeople.find(
-            (person) => getPersonName(person).toLowerCase() === task.people.toLowerCase()
-          );
-          const taskPayload = {
-            title: task.title,
-            status: 'todo',
-            priority: newProjectPriority,
-            due_date: formatDueDate(newProjectDate, newProjectTime),
-            user_id: selectedUser?.id ?? null,
-            project_id: savedProject.id,
-          };
-          const localCreatedAt = new Date();
-          const savedTask = await createTask(taskPayload);
-          taskMutationVersion.current += 1;
-          return {
-            key: task.key,
-            task: {
-              ...taskPayload,
-              ...savedTask,
-              user: savedTask.user || selectedUser || null,
-              project: savedTask.project || savedProject,
-              time: newProjectTime,
-              _localCreatedAt: localCreatedAt,
-              _rowKey: `task-${nextTaskRowKey++}`,
-            },
-          };
-        } catch (taskError) {
-          return { key: task.key, error: taskError };
-        }
-      }));
-
-      const createdTasks = results
-        .filter((result) => result.task)
-        .map((result) => result.task);
-      const failedTasks = results.filter((result) => result.error);
-
-      if (createdTasks.length > 0) {
-        updateTasks((currentTasks) => [...createdTasks, ...currentTasks]);
-      }
-
-      if (failedTasks.length > 0) {
-        if (createdTasks.length > 0) {
-          const failedKeys = new Set(failedTasks.map((result) => result.key));
-          setNewProjectTasks((currentTasks) => (
-            currentTasks.filter((task) => failedKeys.has(task.key))
-          ));
-          setNewProjectError(
-            `${createdTasks.length} task(s) were saved; ${failedTasks.length} could not be saved. Retry the remaining tasks.`
-          );
-        } else {
-          setNewProjectError(
-            failedTasks[0].error.message || 'Project tasks could not be saved.'
-          );
-        }
-        return;
-      }
-
-      createdProjectRef.current = null;
+      const savedProject = await createProject({
+        name: projectName,
+        due_date: parsedDeadline || null,
+      });
+      projectMutationVersion.current += 1;
+      setProjects((currentProjects) => [
+        ...currentProjects.filter((project) => String(project.id) !== String(savedProject.id)),
+        savedProject,
+      ]);
       closeNewProjectModal();
     } catch (projectError) {
       setNewProjectError(projectError.message || 'Layihəni yaratmaq mümkün olmadı.');
@@ -667,7 +579,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     }
   }
 
-  async function handleDeleteTeamMember(personName) {
+  async function handleDeleteTeamMember(personName, taskAssignments = []) {
     if (!isTeamLeadUser(user)) { // Refuses user deletion for every non-Team Lead account.
       setTeamProfileError('Üzvləri yalnız Team Lead silə bilər.'); // Explains the role restriction.
       return false; // Prevents a user delete API call from any other role.
@@ -682,17 +594,39 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
 
     try {
       if (user?.id == null) throw new Error('Aktiv istifadəçinin ID-si tapılmadı; silmək mümkün olmadı.'); // Requires an identity for the middleware header.
-      await deleteUser(member.id, user.id); // Sends the authenticated user's id in the X-User-Id header.
-      userMutationVersion.current += 1;
-      setCustomPeople((people) => people.filter(
-        (candidate) => String(candidate.id) !== String(member.id)
-      ));
-      setTeamProfileError('');
-      return true;
+      if (!Array.isArray(taskAssignments)) throw new Error('Tapşırıq təyinatlarının siyahısı yanlışdır.'); // Requires explicit reassignment data.
+      await deleteUser(member.id, user.id, taskAssignments); // Sends the authenticated user and each task reassignment.
     } catch (deleteError) {
       setTeamProfileError(deleteError.status === 403 ? 'Bu üzvü silmək icazəniz yoxdur.' : deleteError.message || 'Üzvü silmək mümkün olmadı.'); // Shows forbidden responses as an explicit authorization error.
       return false;
     }
+
+    userMutationVersion.current += 1;
+    taskMutationVersion.current += 1;
+    const refreshVersion = userMutationVersion.current;
+    setCustomPeople((people) => people.filter(
+      (candidate) => String(candidate.id) !== String(member.id)
+    ));
+    setTeamProfileError('');
+
+    const refreshErrors = [];
+    try {
+      const refreshedPeople = await getUsers();
+      if (refreshVersion === userMutationVersion.current) {
+        setCustomPeople(refreshedPeople.map(normalizeUser));
+      }
+    } catch (refreshError) {
+      refreshErrors.push(`işçilər: ${refreshError.message || 'Naməlum xəta.'}`);
+    }
+    try {
+      await refreshTaskList();
+    } catch (refreshError) {
+      refreshErrors.push(`tapşırıqlar: ${refreshError.message || 'Naməlum xəta.'}`);
+    }
+    if (refreshErrors.length > 0) {
+      setTeamProfileError(`Üzv silindi, amma siyahıları yeniləmək mümkün olmadı (${refreshErrors.join('; ')}).`);
+    }
+    return true;
   }
 
   async function handleUpdateTeamMember(personName, updatedMember) {
@@ -916,6 +850,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       currentPage={currentPage}
       setCurrentPage={setCurrentPage}
       tasks={tasks}
+      dashboardTasks={dashboardTasks}
       projects={projects}
       projectsError={projectsError}
       tasksError={tasksError}
@@ -927,6 +862,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       setIsNewTaskModalOpen={setIsNewTaskModalOpen}
       newTaskTitle={newTaskTitle}
       setNewTaskTitle={setNewTaskTitle}
+      newTaskProjectId={newTaskProjectId}
       setNewTaskProjectId={setNewTaskProjectId} // Passes the optional project-board context to the task form.
       newTaskPeople={newTaskPeople}
       setNewTaskPeople={setNewTaskPeople}
@@ -973,15 +909,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       closeNewProjectModal={closeNewProjectModal}
       newProjectName={newProjectName}
       setNewProjectName={setNewProjectName}
-      newProjectTasks={newProjectTasks}
-      setNewProjectTasks={setNewProjectTasks}
-      addNewProjectTask={addNewProjectTask}
-      newProjectPriority={newProjectPriority}
-      setNewProjectPriority={setNewProjectPriority}
-      newProjectDate={newProjectDate}
-      setNewProjectDate={setNewProjectDate}
-      newProjectTime={newProjectTime}
-      setNewProjectTime={setNewProjectTime}
+      newProjectDeadline={newProjectDeadline}
+      setNewProjectDeadline={setNewProjectDeadline}
       newProjectError={newProjectError}
       setNewProjectError={setNewProjectError}
       isCreatingProject={isCreatingProject}

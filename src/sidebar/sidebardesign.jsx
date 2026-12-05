@@ -1,7 +1,16 @@
 import './sidebar.css';
+import { isTeamLeadUser } from '../myTasks/taskPermissions';
 
-export default function SidebarDesign({ currentPage, onNavigateToPage, onLogout, mobileOpen = false, onMobileClose }) {
+export default function SidebarDesign({
+  currentPage,
+  currentUser,
+  onNavigateToPage,
+  onLogout,
+  mobileOpen = false,
+  onMobileClose,
+}) {
   const isTeamPage = currentPage === 'team' || currentPage === 'team-member';
+  const isTeamLead = isTeamLeadUser(currentUser);
 
   return (
     <>
@@ -52,7 +61,7 @@ export default function SidebarDesign({ currentPage, onNavigateToPage, onLogout,
               <rect x="5" y="4" width="14" height="17" rx="2" />
               <path d="M9 4V3h6v1M8 10l1.5 1.5L12 9M14 11h2M8 16l1.5 1.5L12 15M14 17h2" />
             </svg>
-            <span>{mobileOpen ? 'Tasks' : 'My Tasks'}</span>
+            <span>{isTeamLead ? 'All Tasks' : 'My Tasks'}</span>
           </button>
           <button
             className={`nav-link${currentPage === 'projects' ? ' active' : ''}`}
@@ -72,11 +81,18 @@ export default function SidebarDesign({ currentPage, onNavigateToPage, onLogout,
             aria-current={isTeamPage ? 'page' : undefined}
             onClick={() => onNavigateToPage('team')}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="9" cy="8" r="3" />
-              <path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5.2a3 3 0 0 1 0 5.6M18 14a5 5 0 0 1 3 4.6V20" />
-            </svg>
-            <span>{mobileOpen ? 'People' : 'Team'}</span>
+            {isTeamLead ? (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="9" cy="8" r="3" />
+                <path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5.2a3 3 0 0 1 0 5.6M18 14a5 5 0 0 1 3 4.6V20" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="8" r="3.5" />
+                <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+              </svg>
+            )}
+            <span>{isTeamLead ? (mobileOpen ? 'People' : 'Team') : 'My Profile'}</span>
           </button>
         </nav>
         <button className="nav-link sidebar-logout" type="button" onClick={onLogout}>

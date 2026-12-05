@@ -144,9 +144,10 @@ export async function updateUser(id, user) {
   return response == null ? {} : getResource(response, 'user');
 }
 
-export async function deleteUser(id, userId) { // Sends the active user's identity for backend user-deletion authorization.
+export async function deleteUser(id, userId, taskAssignments = []) { // Sends reassignment choices before deleting the user.
   await request(`/users/${encodeURIComponent(id)}`, { // Deletes the requested user resource.
     method: 'DELETE', // Uses the user deletion endpoint.
     headers: { 'X-User-Id': String(userId) }, // Lets middleware verify the active user.
+    body: JSON.stringify({ task_assignments: taskAssignments }), // Reassigns the member's tasks as part of the delete request.
   });
 }

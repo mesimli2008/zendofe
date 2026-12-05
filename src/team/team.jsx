@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'; // Tracks the newest task-list request.
 import { getTasks } from '../api'; // Loads member tasks using Laravel query parameters.
 import { getTaskDisplayDetails } from '../myTasks/taskDisplayDetails';
-import { isTaskOwner } from '../myTasks/taskPermissions';
+import { isTaskOwner, isTeamLeadUser } from '../myTasks/taskPermissions';
 import { TEAM_POSITIONS } from '../sidebar/constants';
 import { getTodayDateInputValue, isDateBeforeToday } from '../dateUtils';
 import TeamDesign from './teamdesign';
@@ -91,7 +91,21 @@ function isTaskAssignedToPerson(taskPerson, normalizedPerson, candidateNames) {
 
 function getMemberName(member) {
   if (typeof member === 'string') return member.trim();
-  return [member.firstName, member.lastName].filter(Boolean).join(' ').trim();
+  return String(member?.name || member?.full_name || [
+    member?.firstName || member?.first_name,
+    member?.lastName || member?.last_name,
+  ].filter(Boolean).join(' ')).trim();
+}
+
+function isActiveMember(member) {
+  const status = String(member?.status || '').trim().toLowerCase();
+  return member?.is_active !== false
+    && member?.is_active !== 0
+    && member?.active !== false
+    && member?.active !== 0
+    && !member?.deleted_at
+    && !member?.deletedAt
+    && !['inactive', 'disabled', 'deleted', 'deactivated'].includes(status);
 }
 
 export default function Team({
@@ -110,19 +124,20 @@ export default function Team({
   onEditTask,
   onDeleteTask,
 }) {
-  const normalizedPerson = normalizePersonName(person);
+  const isTeamLead = isTeamLeadUser(currentUser);
+  const currentUserName = getMemberName(currentUser);
+  const profilePerson = !isTeamLead && currentUser ? currentUserName || person : person;
+  const normalizedPerson = normalizePersonName(profilePerson);
   const member = members.find((candidate) => (
-    [candidate.firstName, candidate.lastName].filter(Boolean).join(' ').trim().toLowerCase()
-      === normalizedPerson
-  ));
-  const isTeamLead = currentUser?.position?.toLowerCase().trim() === 'team lead'; // Grants full member-task access to Team Leads.
+    normalizePersonName(getMemberName(candidate)) === normalizedPerson
+  )) || (!isTeamLead && currentUser ? currentUser : null);
   const memberId = member?.id; // Reads the viewed member's id for profile ownership.
   const currentUserId = currentUser?.id; // Reads the signed-in user's id for profile ownership.
   const idsMatch = memberId != null && currentUserId != null // Avoids treating missing profile ids as equal.
     && Number.isFinite(Number(memberId)) && Number.isFinite(Number(currentUserId)) // Requires numeric ids before comparison.
     && Number(memberId) === Number(currentUserId); // Matches ids with different JSON types.
   const namesMatch = normalizedPerson !== '' // Requires a resolved member name.
-    && normalizedPerson === normalizePersonName(currentUser?.name); // Supports profile ownership when only names match.
+    && normalizedPerson === normalizePersonName(currentUserName); // Supports profile ownership when only names match.
   const isOwnProfile = idsMatch || namesMatch; // Recognizes the active user's own profile by id or name.
   function canEditMemberTask(task) { // Shares the card, modal, and save permission check.
     return isTeamLead || (isOwnProfile && isTaskOwner(task, currentUser)); // Allows leads or profile owners matching task id or assignee name.
@@ -132,14 +147,86 @@ export default function Team({
     ...members.map(getMemberName).map(normalizePersonName),
   ].filter(Boolean)));
   const assignedTaskRecords = tasks.filter((task) => (
-    isTaskAssignedToPerson(
-      task.user?.name || task.assignee?.name || task.people || getTaskDisplayDetails(task).person, // Uses backend names and legacy assignee fields.
-      normalizedPerson,
-      candidateNames
-    )
+    !isTeamLead && currentUser
+      ? isTaskOwner(task, currentUser)
+      : (member && isTaskOwner(task, member)) || isTaskAssignedToPerson(
+        task.user?.name || task.assignee?.name || task.people || getTaskDisplayDetails(task).person, // Uses backend names and legacy assignee fields.
+        normalizedPerson,
+        candidateNames
+      )
   ));
+  const deleteTaskRows = assignedTaskRecords.map((task, index) => ({
+    key: String(task.id ?? task._rowKey ?? `member-task-${index}`),
+    task,
+  }));
+  const assignmentMembersById = new Map();
+  [currentUser, ...members].forEach((candidate) => {
+    const candidateId = candidate?.id == null ? '' : String(candidate.id).trim();
+    if (
+      candidateId
+      && isActiveMember(candidate)
+      && (member?.id == null || candidateId !== String(member.id))
+      && normalizePersonName(getMemberName(candidate)) !== normalizedPerson
+      && !assignmentMembersById.has(candidateId)
+    ) {
+      assignmentMembersById.set(candidateId, candidate);
+    }
+  });
+  const assignmentMembers = Array.from(assignmentMembersById.values());
+  const assignmentMemberIds = new Set(assignmentMembersById.keys());
+  const teamLeadAssignee = assignmentMembers.find(isTeamLeadUser);
+  const defaultAssigneeId = teamLeadAssignee?.id == null ? '' : String(teamLeadAssignee.id);
   const memberTaskCountKey = member?.id == null ? null : `memberAllTimeTasks_v2_${member.id}`; // Isolates the corrected lifetime count for each member.
   const [memberAllTimeTasks, setMemberAllTimeTasks] = useState(assignedTaskRecords.length); // Starts from this member's currently assigned tasks.
+  const [serverTaskRecords, setServerTaskRecords] = useState(null); // Holds task rows returned for the member's active search and filters.
+  const [taskFilterError, setTaskFilterError] = useState(''); // Displays failures from member task requests.
+  const taskRequestId = useRef(0); // Prevents older task responses from overwriting newer results.
+  const searchDebounceTimer = useRef(null); // Tracks the 300 ms member task-search debounce timer.
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [isMemberMenuOpen, setIsMemberMenuOpen] = useState(false);
+  const [isMemberEditOpen, setIsMemberEditOpen] = useState(false);
+  const [memberEditForm, setMemberEditForm] = useState({
+    firstName: '',
+    lastName: '',
+    position: '',
+    profileImage: '',
+  });
+  const [memberEditError, setMemberEditError] = useState('');
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [deleteTaskAssignments, setDeleteTaskAssignments] = useState({});
+  const [selectedDeleteTaskIds, setSelectedDeleteTaskIds] = useState([]);
+  const [deleteAssignmentUserId, setDeleteAssignmentUserId] = useState('');
+  const [deleteMemberError, setDeleteMemberError] = useState('');
+  const [isDeletingMember, setIsDeletingMember] = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
+  const [editError, setEditError] = useState('');
+  const [editForm, setEditForm] = useState({
+    title: '',
+    projectName: '',
+    priority: 'Medium',
+    date: '',
+    time: '',
+    status: 'todo',
+  });
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filters, setFilters] = useState({
+    status: [],
+    priority: [], // An empty selection means every priority is visible.
+    deadlineSort: 'none',
+  });
+  const [draftFilters, setDraftFilters] = useState(filters);
+  const selectedDeleteTaskIdSet = new Set(selectedDeleteTaskIds);
+  const allDeleteTasksSelected = deleteTaskRows.length > 0
+    && selectedDeleteTaskIdSet.size === deleteTaskRows.length;
+  const deleteAssignmentValidationError = deleteTaskRows.some(({ task }) => task.id == null)
+    ? 'Server ID-si olmayan tapşırığı yenidən təyin etmək mümkün deyil.'
+    : deleteTaskRows.some(({ key }) => {
+      const assigneeId = deleteTaskAssignments[key] ?? defaultAssigneeId;
+      return !assignmentMemberIds.has(String(assigneeId));
+    })
+      ? 'Hər tapşırıq üçün aktiv işçi seçin.'
+      : '';
+  const canConfirmMemberDelete = !isDeletingMember && !deleteAssignmentValidationError;
   useEffect(() => { // Persists this member's maximum task count independently of other users.
     const currentCount = assignedTaskRecords.length; // Counts the member's current assigned task records.
     if (!memberTaskCountKey) { // Avoids sharing counts when the member has no database ID.
@@ -165,41 +252,10 @@ export default function Team({
       setMemberAllTimeTasks((savedMax) => Math.max(savedMax, currentCount)); // Preserves the maximum for this page session.
     }
   }, [memberTaskCountKey, assignedTaskRecords.length]); // Rechecks when the member or assigned task count changes.
-  const [serverTaskRecords, setServerTaskRecords] = useState(null); // Holds task rows returned for the member's active search and filters.
-  const [taskFilterError, setTaskFilterError] = useState(''); // Displays failures from member task requests.
-  const taskRequestId = useRef(0); // Prevents older task responses from overwriting newer results.
-  const searchDebounceTimer = useRef(null); // Tracks the 300 ms member task-search debounce timer.
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [isMemberMenuOpen, setIsMemberMenuOpen] = useState(false);
-  const [isMemberEditOpen, setIsMemberEditOpen] = useState(false);
-  const [memberEditForm, setMemberEditForm] = useState({
-    firstName: '',
-    lastName: '',
-    position: '',
-    profileImage: '',
-  });
-  const [memberEditError, setMemberEditError] = useState('');
-  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
-  const [editingTask, setEditingTask] = useState(null);
-  const [editError, setEditError] = useState('');
-  const [editForm, setEditForm] = useState({
-    title: '',
-    projectName: '',
-    priority: 'Medium',
-    date: '',
-    time: '',
-    status: 'todo',
-  });
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filters, setFilters] = useState({
-    status: [],
-    priority: [], // An empty selection means every priority is visible.
-    deadlineSort: 'none',
-  });
-  const [draftFilters, setDraftFilters] = useState(filters);
 
   async function loadMemberTasks(search = searchTerm, nextFilters = filters) { // Sends current member search and filter values to Laravel.
-    if (!member?.id) { // Requires a database member id for the member-scoped endpoint.
+    const taskUserId = member?.id ?? (!isTeamLead ? currentUser?.id : null);
+    if (taskUserId == null) { // Requires a database member id for the member-scoped endpoint.
       setTaskFilterError('Üzvün server ID-si tapılmadı; tapşırıqları axtarmaq mümkün olmadı.'); // Reports why a scoped request cannot run.
       return; // Avoids issuing a request that could return unrelated task rows.
     }
@@ -207,14 +263,14 @@ export default function Team({
     taskRequestId.current = requestId; // Marks this request as the newest task request.
     try { // Captures API errors for the task page alert.
       const results = await getTasks({ // Retrieves task rows scoped to this member.
-        user_id: member.id, // Sends the member database id.
+        user_id: taskUserId, // Sends the member database id.
         search, // Sends the task-name search text.
         status: nextFilters.status, // Sends selected task statuses.
         priority: nextFilters.priority, // Sends selected task priorities.
         sort_deadline: nextFilters.deadlineSort === 'ascending' ? 'asc' : nextFilters.deadlineSort === 'descending' ? 'desc' : 'none', // Converts the selected deadline order to asc/desc.
       });
       if (requestId !== taskRequestId.current) return; // Ignores a stale response if a newer query has started.
-      setServerTaskRecords(results); // Uses the backend response as the visible task rows.
+      setServerTaskRecords(isTeamLead || !currentUser ? results : results.filter((task) => isTaskOwner(task, currentUser))); // Prevents employee queries returning another user's task.
       setTaskFilterError(''); // Clears previous request errors after success.
     } catch (requestError) { // Keeps existing rows and reports the failed API request.
       if (requestId === taskRequestId.current) setTaskFilterError(requestError.message || 'Tapşırıqları yükləmək mümkün olmadı.'); // Shows only the newest request error.
@@ -278,7 +334,7 @@ export default function Team({
     const defaultFilters = { status: [], priority: [], deadlineSort: 'none' }; // Clears all selection arrays for the next member.
     setFilters(defaultFilters);
     setDraftFilters(defaultFilters);
-  }, [person]);
+  }, [profilePerson]);
 
   useEffect(() => () => { // Cancels pending member searches when changing pages or members.
     if (searchDebounceTimer.current) window.clearTimeout(searchDebounceTimer.current); // Prevents stale delayed task requests.
@@ -401,11 +457,80 @@ export default function Team({
     setIsFilterOpen(false);
   }
 
+  function openMemberDeleteConfirmation() {
+    const initialAssignments = {};
+    deleteTaskRows.forEach(({ key }) => {
+      initialAssignments[key] = defaultAssigneeId;
+    });
+    setDeleteTaskAssignments(initialAssignments);
+    setSelectedDeleteTaskIds([]);
+    setDeleteAssignmentUserId(defaultAssigneeId);
+    setDeleteMemberError('');
+    setIsDeletingMember(false);
+    setIsDeleteConfirmOpen(true);
+  }
+
+  function toggleAllDeleteTasks() {
+    setSelectedDeleteTaskIds(allDeleteTasksSelected
+      ? []
+      : deleteTaskRows.map(({ key }) => key));
+  }
+
+  function toggleDeleteTask(taskKey) {
+    setSelectedDeleteTaskIds((selectedIds) => (
+      selectedIds.includes(taskKey)
+        ? selectedIds.filter((selectedId) => selectedId !== taskKey)
+        : [...selectedIds, taskKey]
+    ));
+  }
+
+  function assignSelectedDeleteTasks() {
+    if (!selectedDeleteTaskIds.length || !deleteAssignmentUserId) return;
+    setDeleteTaskAssignments((assignments) => {
+      const updatedAssignments = { ...assignments };
+      selectedDeleteTaskIds.forEach((taskKey) => {
+        updatedAssignments[taskKey] = deleteAssignmentUserId;
+      });
+      return updatedAssignments;
+    });
+    setSelectedDeleteTaskIds([]);
+    setDeleteMemberError('');
+  }
+
+  function changeDeleteTaskAssignee(taskKey, assigneeId) {
+    setDeleteTaskAssignments((assignments) => ({
+      ...assignments,
+      [taskKey]: assigneeId,
+    }));
+    setDeleteMemberError('');
+  }
+
   async function confirmDeleteMember() {
-    const deletionSucceeded = await onDeleteMember?.(person);
-    if (deletionSucceeded !== false) {
-      setIsDeleteConfirmOpen(false);
-      setIsMemberMenuOpen(false);
+    if (!canConfirmMemberDelete) {
+      setDeleteMemberError(deleteAssignmentValidationError);
+      return;
+    }
+
+    const taskAssignments = deleteTaskRows.map(({ task, key }) => {
+      const assigneeId = deleteTaskAssignments[key] ?? defaultAssigneeId;
+      const assignee = assignmentMembersById.get(String(assigneeId));
+      return { task_id: task.id, new_user_id: assignee.id };
+    });
+
+    setIsDeletingMember(true);
+    setDeleteMemberError('');
+    try {
+      const deletionSucceeded = await onDeleteMember?.(person, taskAssignments);
+      if (deletionSucceeded !== false) {
+        setIsDeleteConfirmOpen(false);
+        setIsMemberMenuOpen(false);
+      } else {
+        setDeleteMemberError('İşçini silmək mümkün olmadı. Yenidən cəhd edin.');
+      }
+    } catch (deleteError) {
+      setDeleteMemberError(deleteError.message || 'İşçini silmək mümkün olmadı.');
+    } finally {
+      setIsDeletingMember(false);
     }
   }
 
@@ -506,13 +631,14 @@ export default function Team({
 
   return (
     <TeamDesign
-      person={person}
+      person={profilePerson}
       isTeamLead={isTeamLead} // Passes the Team Lead permission to the task UI.
       canEditMemberTask={canEditMemberTask} // Shares task ownership checks with each task card.
       position={member?.position || ''}
+      email={member?.email || currentUser?.email || ''}
       tasks={tasks}
       canManageMember={canManageMember}
-      profileImage={member?.profileImage || ''}
+      profileImage={member?.profileImage || currentUser?.profileImage || currentUser?.profile_image || ''}
       profileError={taskFilterError || profileError /* Exposes a task query failure in the member detail page. */}
       onBackToTeam={onBackToTeam}
       onProfileImageChange={onProfileImageChange}
@@ -531,9 +657,31 @@ export default function Team({
       onSaveMemberEdit={saveMemberEdit}
       onDeleteMember={() => {
         setIsMemberMenuOpen(false);
-        setIsDeleteConfirmOpen(true);
+        openMemberDeleteConfirmation();
       }}
       isDeleteConfirmOpen={isDeleteConfirmOpen}
+      deleteTasks={deleteTaskRows.map(({ task, key }) => ({
+        id: key,
+        title: String(task.title || 'Untitled task'),
+        reassignToId: String(deleteTaskAssignments[key] ?? defaultAssigneeId),
+      }))}
+      deleteAssignees={assignmentMembers.map((candidate) => ({
+        id: String(candidate.id),
+        name: getMemberName(candidate),
+        position: candidate.position || '',
+      }))}
+      selectedDeleteTaskIds={selectedDeleteTaskIds}
+      allDeleteTasksSelected={allDeleteTasksSelected}
+      deleteAssignmentUserId={deleteAssignmentUserId}
+      deleteMemberError={deleteMemberError}
+      deleteAssignmentValidationError={deleteAssignmentValidationError}
+      isDeletingMember={isDeletingMember}
+      canConfirmMemberDelete={canConfirmMemberDelete}
+      onDeleteAssignmentUserChange={setDeleteAssignmentUserId}
+      onDeleteTaskAssigneeChange={changeDeleteTaskAssignee}
+      onToggleAllDeleteTasks={toggleAllDeleteTasks}
+      onToggleDeleteTask={toggleDeleteTask}
+      onAssignSelectedDeleteTasks={assignSelectedDeleteTasks}
       onCancelDeleteMember={() => setIsDeleteConfirmOpen(false)}
       onConfirmDeleteMember={confirmDeleteMember}
       onEditTask={openTaskEditor}

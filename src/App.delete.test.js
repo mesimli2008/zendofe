@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from './App';
-import { getTodayDateInputValue } from './dateUtils';
 
 const originalFetch = global.fetch;
 let createdTaskCount = 0;
@@ -9,10 +8,10 @@ function getYesterdayDateInputValue() {
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   return [
-    yesterday.getFullYear(),
-    String(yesterday.getMonth() + 1).padStart(2, '0'),
     String(yesterday.getDate()).padStart(2, '0'),
-  ].join('-');
+    String(yesterday.getMonth() + 1).padStart(2, '0'),
+    yesterday.getFullYear(),
+  ].join('/');
 }
 
 beforeEach(() => {
@@ -446,7 +445,8 @@ test('new tasks display their assigned person and details', async () => {
   const taskTable = screen.getByRole('table');
   await within(taskTable).findByText('Existing task');
   fireEvent.click(screen.getByRole('button', { name: /New Task/ }));
-  expect(screen.getByLabelText('Date')).toHaveAttribute('min', getTodayDateInputValue());
+  const taskDialog = screen.getByRole('dialog', { name: 'Create a new task' });
+  expect(taskDialog.querySelector('.date-picker-field')).toBeInTheDocument();
   const prioritySelect = screen.getByLabelText('Priority');
   expect(within(prioritySelect).getByRole('option', { name: 'High' })).toBeInTheDocument();
   expect(within(prioritySelect).queryByRole('option', { name: 'Urgent' })).not.toBeInTheDocument();
@@ -464,8 +464,8 @@ test('new tasks display their assigned person and details', async () => {
   fireEvent.change(screen.getByLabelText('Priority'), {
     target: { value: 'High' },
   });
-  fireEvent.change(screen.getByLabelText('Date'), {
-    target: { value: '2026-11-20' },
+  fireEvent.change(screen.getByLabelText('Deadline'), {
+    target: { value: '20/11/2026' },
   });
   fireEvent.change(screen.getByLabelText('Time'), {
     target: { value: '14a30' },
@@ -724,107 +724,62 @@ test('rejects a new task deadline before today', () => {
   fireEvent.change(within(dialog).getByLabelText('Task title'), {
     target: { value: 'Past deadline task' },
   });
-  fireEvent.change(within(dialog).getByLabelText('Date'), {
+  fireEvent.change(within(dialog).getByLabelText('Deadline'), {
     target: { value: getYesterdayDateInputValue() },
   });
-  expect(within(dialog).getByLabelText('Date')).toHaveAttribute('min', getTodayDateInputValue());
+  fireEvent.click(within(dialog).getByLabelText('Deadline'));
+  expect(dialog.querySelector('.date-picker-calendar .date-picker-days button:disabled')).toBeInTheDocument();
   fireEvent.submit(dialog.querySelector('form'));
 
-  expect(within(dialog).getByRole('alert')).toHaveTextContent(
-    'Please select today or a future date'
-  );
+  expect(within(dialog).getByText('Please select today or a future date')).toBeInTheDocument();
+  expect(within(dialog).getByText('Zəhmət olmasa layihə seçin')).toBeInTheDocument();
   expect(global.fetch.mock.calls.some(([, options]) => options && options.method === 'POST'))
     .toBe(false);
 });
 
-test('creating a project posts tasks and adds the project to the dashboard Active Projects panel', async () => {
+test('creating a project saves its name and deadline without creating tasks', async () => {
   localStorage.setItem('tasks', JSON.stringify([{
     id: 1,
     title: 'Existing task',
     status: 'todo',
   }]));
   localStorage.setItem('tasksInitialized', 'true');
-  localStorage.setItem('people', JSON.stringify(['Alex Morgan']));
   render(<App />);
 
   fireEvent.click(screen.getByRole('button', { name: /New project/ }));
-  expect(screen.getByLabelText('Date')).toHaveAttribute('min', getTodayDateInputValue());
-  fireEvent.change(screen.getByLabelText('Project name'), {
+  const projectDialog = screen.getByRole('dialog', { name: 'Create a new project' });
+  expect(within(projectDialog).getByLabelText('Project name')).toBeInTheDocument();
+  expect(within(projectDialog).queryByLabelText('Description')).not.toBeInTheDocument();
+  expect(within(projectDialog).queryByRole('textbox', { name: 'Description' })).not.toBeInTheDocument();
+  expect(projectDialog.querySelector('.date-picker-field')).toBeInTheDocument();
+  expect(within(projectDialog).queryByLabelText('Task name')).not.toBeInTheDocument();
+  expect(within(projectDialog).queryByRole('button', { name: /Add another task/ })).not.toBeInTheDocument();
+  fireEvent.change(within(projectDialog).getByLabelText('Project name'), {
     target: { value: 'Website launch' },
   });
-  fireEvent.change(screen.getByLabelText('Task name'), {
-    target: { value: 'Prepare launch plan' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: /Add another task/ }));
-  expect(screen.queryByRole('button', { name: 'Remove task 1' })).not.toBeInTheDocument();
-  const removeSecondTask = screen.getByRole('button', { name: 'Remove task 2' });
-  expect(removeSecondTask.querySelector('svg')).toBeInTheDocument();
-  expect(removeSecondTask).not.toHaveTextContent('Remove');
-  fireEvent.change(screen.getByLabelText('Task name 2'), {
-    target: { value: 'Review final design' },
-  });
-
-  const peopleFields = screen.getAllByLabelText('People');
-  fireEvent.focus(peopleFields[0]);
-  fireEvent.change(peopleFields[0], { target: { value: 'Alex' } });
-  fireEvent.click(within(screen.getByRole('listbox')).getByRole('button', {
-    name: 'Alex Morgan',
-  }));
-  fireEvent.change(screen.getByLabelText('Priority'), { target: { value: 'High' } });
-  fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-12-01' } });
-  fireEvent.change(screen.getByLabelText('Time'), { target: { value: '14:30' } });
+  const deadline = new Date();
+  deadline.setDate(deadline.getDate() + 1);
+  const deadlineValue = `${deadline.getFullYear()}-${String(deadline.getMonth() + 1).padStart(2, '0')}-${String(deadline.getDate()).padStart(2, '0')}`;
+  const deadlineDayFirst = `${String(deadline.getDate()).padStart(2, '0')}/${String(deadline.getMonth() + 1).padStart(2, '0')}/${deadline.getFullYear()}`;
+  fireEvent.change(within(projectDialog).getByLabelText('Deadline'), { target: { value: deadlineDayFirst } });
   fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
-  await screen.findByText('Total tasks: 2');
-  const projectPosts = global.fetch.mock.calls.filter(([, options]) => (
-    options && options.method === 'POST'
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Create a new project' })).not.toBeInTheDocument());
+  const projectPost = global.fetch.mock.calls.find(([url, options]) => (
+    url.endsWith('/projects') && options?.method === 'POST'
   ));
-  expect(projectPosts).toHaveLength(2);
-  expect(projectPosts.map(([, options]) => JSON.parse(options.body))).toEqual([
-    expect.objectContaining({
-      title: 'Prepare launch plan',
-      projectName: 'Website launch',
-      status: 'todo',
-    }),
-    expect.objectContaining({
-      title: 'Review final design',
-      projectName: 'Website launch',
-      status: 'todo',
-    }),
-  ]);
-
-  const recentTasksSection = screen.getByRole('heading', { name: 'Recent Tasks' }).closest('section');
-  expect(within(recentTasksSection).getByText("Update Fred's landing page")).toBeInTheDocument();
-  expect(within(recentTasksSection).queryByText('Prepare launch plan')).not.toBeInTheDocument();
-  const projectsSection = document.querySelector('.activeProjects');
-  expect(within(projectsSection).getByText('Website launch')).toBeInTheDocument();
-  expect(within(projectsSection).getByText('Total tasks: 2')).toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole('button', { name: 'My Tasks' }));
-  const taskTable = screen.getByRole('table');
-  const firstCreatedRow = within(taskTable).getByText('Prepare launch plan').closest('tr');
-  const secondCreatedRow = within(taskTable).getByText('Review final design').closest('tr');
-  expect(within(firstCreatedRow).getByText('Website launch')).toBeInTheDocument();
-  expect(within(firstCreatedRow).getByText('Alex Morgan')).toBeInTheDocument();
-  expect(within(firstCreatedRow).getByText('High')).toBeInTheDocument();
-  expect(within(firstCreatedRow).getByText('2026-12-01')).toBeInTheDocument();
-  expect(within(firstCreatedRow).getByText('14:30')).toBeInTheDocument();
-  expect(within(secondCreatedRow).getByText('Website launch')).toBeInTheDocument();
-  expect(JSON.parse(localStorage.getItem('tasks'))).toEqual(expect.arrayContaining([
-    expect.objectContaining({
-      title: 'Prepare launch plan',
-      projectName: 'Website launch',
-      status: 'todo',
-    }),
-    expect.objectContaining({
-      title: 'Review final design',
-      projectName: 'Website launch',
-      status: 'todo',
-    }),
-  ]));
+  expect(projectPost).toBeDefined();
+  expect(JSON.parse(projectPost[1].body)).toEqual({
+    name: 'Website launch',
+    due_date: deadlineValue,
+  });
+  expect(global.fetch.mock.calls.some(([url, options]) => (
+    url.endsWith('/tasks') && options?.method === 'POST'
+  ))).toBe(false);
+  expect(await screen.findByText('Website launch')).toBeInTheDocument();
 });
 
-test('a project created from a team member assigns every project task to that member', async () => {
+test('New Project from a member profile has no task creation controls', async () => {
   localStorage.setItem('tasks', JSON.stringify([{
     id: 1,
     title: 'Existing task',
@@ -838,33 +793,11 @@ test('a project created from a team member assigns every project task to that me
   fireEvent.click(screen.getByRole('button', { name: 'New Project' }));
 
   const projectDialog = screen.getByRole('dialog', { name: 'Create a new project' });
-  const firstPeopleInput = projectDialog.querySelector('#new-project-task-people-project-task-0');
-  expect(firstPeopleInput).toHaveValue('Taylor Reed');
-  expect(firstPeopleInput).toHaveAttribute('readonly');
-  fireEvent.change(within(projectDialog).getByLabelText('Project name'), {
-    target: { value: 'Taylor project' },
-  });
-  fireEvent.change(within(projectDialog).getByLabelText('Task name'), {
-    target: { value: 'First task' },
-  });
-
-  fireEvent.click(within(projectDialog).getByRole('button', { name: /Add another task/ }));
-  const secondPeopleInput = projectDialog.querySelector('#new-project-task-people-project-task-1');
-  expect(secondPeopleInput).toHaveValue('Taylor Reed');
-  expect(secondPeopleInput).toHaveAttribute('readonly');
-  fireEvent.change(within(projectDialog).getByLabelText('Task name 2'), {
-    target: { value: 'Second task' },
-  });
-  fireEvent.click(within(projectDialog).getByRole('button', { name: 'Create project' }));
-
-  await waitFor(() => {
-    expect(screen.queryByRole('dialog', { name: 'Create a new project' })).not.toBeInTheDocument();
-  });
-  const createdTasks = global.fetch.mock.calls
-    .filter(([, options]) => options?.method === 'POST')
-    .map(([, options]) => JSON.parse(options.body));
-  expect(createdTasks).toHaveLength(2);
-  expect(createdTasks.map((task) => task.people)).toEqual(['Taylor Reed', 'Taylor Reed']);
+  expect(within(projectDialog).getByLabelText('Project name')).toBeInTheDocument();
+  expect(within(projectDialog).queryByLabelText('Task name')).not.toBeInTheDocument();
+  expect(within(projectDialog).queryByRole('button', { name: /Add another task/ })).not.toBeInTheDocument();
+  expect(within(projectDialog).queryByLabelText('People')).not.toBeInTheDocument();
+  expect(within(projectDialog).getByRole('button', { name: 'Create project' })).toBeInTheDocument();
 });
 
 test('ordinary workers keep New Task but cannot create projects on Dashboard or Projects', async () => { // Verifies project creation visibility across both pages.
@@ -902,17 +835,14 @@ test('rejects a new project deadline before today', () => {
   fireEvent.change(within(dialog).getByLabelText('Project name'), {
     target: { value: 'Past deadline project' },
   });
-  fireEvent.change(within(dialog).getByLabelText('Task name'), {
-    target: { value: 'Past deadline task' },
-  });
-  fireEvent.change(within(dialog).getByLabelText('Date'), {
+  fireEvent.change(within(dialog).getByLabelText('Deadline'), {
     target: { value: getYesterdayDateInputValue() },
   });
   fireEvent.submit(dialog.querySelector('form'));
 
-  expect(within(dialog).getByRole('alert')).toHaveTextContent(
-    'Please select today or a future date'
-  );
+  expect(within(dialog).getByText('Please select today or a future deadline')).toBeInTheDocument();
+  expect(within(dialog).queryByLabelText('Task name')).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: /Add another task/ })).not.toBeInTheDocument();
   expect(global.fetch.mock.calls.some(([, options]) => options && options.method === 'POST'))
     .toBe(false);
 });

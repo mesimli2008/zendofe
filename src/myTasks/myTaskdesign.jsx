@@ -44,6 +44,7 @@ export default function MyTasksDesign({
   const [openFilterSection, setOpenFilterSection] = useState(null); // Tracks the one expanded filter section.
   const [statusOverrides, setStatusOverrides] = useState({}); // Keeps successful status changes visible in filtered rows.
   const [statusUpdateError, setStatusUpdateError] = useState(''); // Shows errors from direct status PUT requests.
+  const taskPageTitle = isTeamLeadUser(currentUser) ? 'All Tasks' : 'My Tasks';
   const tasksWithStatusOverrides = filteredTasks.map((task) => { // Applies successful local status changes to visible rows.
     const status = statusOverrides[String(task.id)]; // Resolves a local status by backend task id.
     return status ? { ...task, status } : task; // Preserves all task fields other than the displayed status.
@@ -100,7 +101,7 @@ export default function MyTasksDesign({
                 <path d="M9 4V3h6v1M8 10l1.5 1.5L12 9M14 11h2M8 16l1.5 1.5L12 15M14 17h2" />
               </svg>
             </span>
-            <span>My Tasks</span>
+            <span>{taskPageTitle}</span>
           </div>
           <div>
             <span className="tasks-nav-icon" aria-hidden="true">
@@ -185,7 +186,7 @@ export default function MyTasksDesign({
         <div className="myTasks">
           <div className="tasks-content">
             <div className="tasks-content-copy">
-              <h1>My Tasks</h1>
+              <h1>{taskPageTitle}</h1>
               <p>Manage daily, weekly and monthly tasks</p>
             </div>
             <div className="tasks-content-actions">
@@ -267,6 +268,7 @@ export default function MyTasksDesign({
           
           <TaskTable
             tasks={tasksWithStatusOverrides} // Displays status changes without altering other task fields.
+            paginationResetKey={`${searchTerm}|${selectedStatuses.join(',')}|${selectedPriorities.join(',')}|${deadlineSort}`}
             currentUser={currentUser /* Restricts delete to task owners and team leads. */}
             onDeleteTask={onDeleteTask}
             onUpdateTaskStatus={handleTableStatusUpdate} // Sends the direct status-only PUT from the task table.

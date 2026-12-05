@@ -16,13 +16,39 @@ test('applies selected filters through the API and reset reloads every task', as
   fireEvent.click(getByRole('button', { name: 'Ən yaxın tarixdən' })); // Selects ascending deadline order.
   fireEvent.click(getByRole('button', { name: 'Tətbiq et' })); // Submits all modal selections.
   await waitFor(() => expect(getTasks).toHaveBeenLastCalledWith({ search: '', status: ['todo'], priority: ['high'], sort_deadline: 'asc' })); // Verifies the API receives search and selected filters with asc direction.
-  expect(getByRole('button', { name: 'View details for Filtered backend task' })).toBeInTheDocument(); // Displays rows returned by the backend.
+  await waitFor(() => expect(getByRole('button', { name: 'View details for Filtered backend task' })).toBeInTheDocument()); // Waits for the backend response to replace the original rows.
   expect(queryByRole('button', { name: 'View details for Original task' })).not.toBeInTheDocument(); // Replaces the old unfiltered table rows.
   getTasks.mockResolvedValue([{ id: 1, title: 'Reloaded all task' }]); // Provides the reset endpoint response.
   fireEvent.click(getByRole('button', { name: /^Filter/ })); // Reopens the filter modal for reset.
   fireEvent.click(getByRole('button', { name: 'Sıfırla' })); // Clears filters and requests the full list.
   await waitFor(() => expect(getTasks).toHaveBeenLastCalledWith({})); // Confirms reset sends an unfiltered API request.
-  expect(getByRole('button', { name: 'View details for Reloaded all task' })).toBeInTheDocument(); // Displays the fresh unfiltered backend response.
+  await waitFor(() => expect(getByRole('button', { name: 'View details for Reloaded all task' })).toBeInTheDocument()); // Waits for the reset response to replace filtered rows.
+});
+
+test('employee filters query and display only tasks assigned to the signed-in user', async () => {
+  const currentUser = { id: 7, name: 'Ada Lovelace', role: 'employee' };
+  getTasks.mockResolvedValue([
+    { id: 2, title: 'Ada filtered task', status: 'todo', user_id: 7 },
+    { id: 3, title: 'Other filtered task', status: 'todo', user_id: 8 },
+  ]);
+  const { getByRole, getByLabelText, queryByRole } = render(
+    <MyTasks tasks={[]} currentUser={currentUser} />
+  );
+
+  fireEvent.click(getByRole('button', { name: /^Filter/ }));
+  fireEvent.click(getByRole('button', { name: 'Statusa görə filter' }));
+  fireEvent.click(getByLabelText('To Do'));
+  fireEvent.click(getByRole('button', { name: 'Tətbiq et' }));
+
+  await waitFor(() => expect(getTasks).toHaveBeenLastCalledWith({
+    search: '',
+    status: ['todo'],
+    priority: [],
+    sort_deadline: 'none',
+    user_id: 7,
+  }));
+  await waitFor(() => expect(getByRole('button', { name: 'View details for Ada filtered task' })).toBeInTheDocument());
+  expect(queryByRole('button', { name: 'View details for Other filtered task' })).not.toBeInTheDocument();
 });
 
 test('waits 300 ms after task-name input before querying the backend', async () => { // Verifies the exact task search debounce duration.

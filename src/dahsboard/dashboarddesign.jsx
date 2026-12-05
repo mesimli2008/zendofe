@@ -13,12 +13,135 @@ import { API_BASE_URL } from '../apiConfig';
 import { getAuthHeaders } from '../api';
 import {
   formatDayFirstDateInput,
+  formatIsoDateAsDayFirst,
   getTodayDateInputValue,
   isDateBeforeToday,
   parseDayFirstDate,
 } from '../dateUtils';
 
 const REQUIRED_FIELD_MESSAGE = 'Bu xana mütləq doldurulmalıdır'; // Shares the required-field warning across create forms.
+
+function getCalendarMonth(value) {
+  const isoDate = parseDayFirstDate(value);
+  const selectedDate = isoDate ? new Date(`${isoDate}T00:00:00`) : new Date();
+  return new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
+}
+
+function DayFirstDatePicker({ id, value, onValueChange, minDate, invalid, describedBy, required = false }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [visibleMonth, setVisibleMonth] = useState(() => getCalendarMonth(value));
+  const fieldRef = useRef(null);
+  const year = visibleMonth.getFullYear();
+  const month = visibleMonth.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
+  const selectedDate = parseDayFirstDate(value);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const closeOnOutsideClick = (event) => {
+      if (!fieldRef.current?.contains(event.target)) setIsOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setIsOpen(false);
+    };
+    document.addEventListener('mousedown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [isOpen]);
+
+  function openCalendar() {
+    setVisibleMonth(getCalendarMonth(value));
+    setIsOpen(true);
+  }
+
+  function moveMonth(offset) {
+    setVisibleMonth((currentMonth) => new Date(currentMonth.getFullYear(), currentMonth.getMonth() + offset, 1));
+  }
+
+  function selectDay(day) {
+    const isoDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    onValueChange(formatIsoDateAsDayFirst(isoDate));
+    setIsOpen(false);
+  }
+
+  return (
+    <div className={`date-picker-field${isOpen ? ' is-open' : ''}`} ref={fieldRef}>
+      <input
+        id={id}
+        type="text"
+        className={`task-date-input${invalid ? ' date-invalid' : ''}`}
+        required={required}
+        value={value}
+        onClick={openCalendar}
+        onChange={(event) => onValueChange(formatDayFirstDateInput(event.target.value))}
+        placeholder="dd/mm/yyyy"
+        inputMode="numeric"
+        maxLength={10}
+        aria-invalid={invalid}
+        aria-describedby={describedBy}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        aria-controls={`${id}-calendar`}
+      />
+      <button
+        className="date-picker-trigger"
+        type="button"
+        aria-label={`Open ${id === 'new-task-date' ? 'task' : 'project'} deadline calendar`}
+        onClick={openCalendar}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1Z" />
+        </svg>
+      </button>
+      {isOpen && (
+        <div className="date-picker-calendar" id={`${id}-calendar`} role="dialog" aria-label="Choose a deadline">
+          <div className="date-picker-calendar-heading">
+            <button type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}>‹</button>
+            <strong>{new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(visibleMonth)}</strong>
+            <button type="button" aria-label="Next month" onClick={() => moveMonth(1)}>›</button>
+          </div>
+          <div className="date-picker-weekdays" aria-hidden="true">
+            {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((day) => <span key={day}>{day}</span>)}
+          </div>
+          <div className="date-picker-days">
+            {Array.from({ length: firstDayOffset }, (_, index) => (
+              <span className="date-picker-empty-day" key={`empty-${index}`} />
+            ))}
+            {Array.from({ length: daysInMonth }, (_, index) => {
+              const day = index + 1;
+              const isoDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+              const isDisabled = Boolean(minDate && isoDate < minDate);
+              const isSelected = selectedDate === isoDate;
+              const accessibleDate = new Intl.DateTimeFormat('en', {
+                weekday: 'long',
+                month: 'long',
+                day: 'numeric',
+                year: 'numeric',
+              }).format(new Date(year, month, day));
+              return (
+                <button
+                  type="button"
+                  key={isoDate}
+                  aria-label={`Select ${accessibleDate}`}
+                  aria-pressed={isSelected}
+                  disabled={isDisabled}
+                  className={isSelected ? 'selected' : undefined}
+                  onClick={() => selectDay(day)}
+                >
+                  {day}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function DashboardDesign({
   user,
@@ -27,6 +150,7 @@ export default function DashboardDesign({
   currentPage,
   setCurrentPage,
   tasks,
+  dashboardTasks = tasks,
   projects = [],
   projectsError,
   tasksError,
@@ -38,6 +162,7 @@ export default function DashboardDesign({
   setIsNewTaskModalOpen,
   newTaskTitle,
   setNewTaskTitle,
+  newTaskProjectId = '',
   setNewTaskProjectId,
   newTaskPeople,
   setNewTaskPeople,
@@ -84,15 +209,8 @@ export default function DashboardDesign({
   closeNewProjectModal,
   newProjectName,
   setNewProjectName,
-  newProjectTasks,
-  setNewProjectTasks,
-  addNewProjectTask,
-  newProjectPriority,
-  setNewProjectPriority,
-  newProjectDate,
-  setNewProjectDate,
-  newProjectTime,
-  setNewProjectTime,
+  newProjectDeadline,
+  setNewProjectDeadline,
   newProjectError,
   setNewProjectError,
   isCreatingProject,
@@ -108,10 +226,10 @@ export default function DashboardDesign({
     position: false, // Starts with the position field valid.
   });
   const [newTaskFieldErrors, setNewTaskFieldErrors] = useState({ // Tracks each required task field separately.
-    title: false, assignee: false, priority: false, date: false, time: false, // Starts the new task form without errors.
+    title: false, project: false, assignee: false, priority: false, date: false, time: false, // Starts the new task form without errors.
   });
   const [newProjectFieldErrors, setNewProjectFieldErrors] = useState({ // Tracks required project fields separately.
-    name: false, date: false, time: false, // Starts the new project form without errors.
+    name: false, deadline: false, // Starts the new project form without errors.
   });
   useEffect(() => {
     function updateViewport() {
@@ -130,19 +248,19 @@ export default function DashboardDesign({
   }, [isNewPersonModalOpen]); // Runs only when the modal visibility changes.
   useEffect(() => { // Clears task field errors whenever the task modal opens.
     if (isNewTaskModalOpen) { // Resets validation for a fresh task form.
-      setNewTaskFieldErrors({ title: false, assignee: false, priority: false, date: false, time: false }); // Removes previous task validation.
+      setNewTaskFieldErrors({ title: false, project: false, assignee: false, priority: false, date: false, time: false }); // Removes previous task validation.
     }
   }, [isNewTaskModalOpen]); // Runs only when the task modal visibility changes.
   useEffect(() => { // Clears project field errors whenever the project modal opens.
     if (isNewProjectModalOpen) { // Resets validation for a fresh project form.
-      setNewProjectFieldErrors({ name: false, date: false, time: false }); // Removes previous project validation.
+      setNewProjectFieldErrors({ name: false, deadline: false }); // Removes previous project validation.
     }
   }, [isNewProjectModalOpen]); // Runs only when the project modal visibility changes.
   function openNewTaskModal({ status = 'todo', projectId = '', person = '', personLocked = false } = {}) { // Opens the shared task modal with optional board context.
-    setIsNewTaskPersonLocked(personLocked); // Applies the assignee lock only to member-page tasks.
+    setIsNewTaskPersonLocked(personLocked || !isTeamLead); // Keeps ordinary employees' tasks assigned to their own account.
     setNewTaskTitle(''); // Clears the previous task title.
     setNewTaskProjectId(projectId == null ? '' : String(projectId)); // Preselects a board project or awaits a selection.
-    setNewTaskPeople(person); // Applies a member-page assignee when provided.
+    setNewTaskPeople(isTeamLead ? person : profileName); // Keeps Team Lead choice behavior and defaults employees to themselves.
     setNewTaskPriority('Medium'); // Restores the existing default priority.
     setNewTaskStatus(status); // Uses the selected board column or the default status.
     setNewTaskDate(''); // Clears the previous due date.
@@ -153,8 +271,10 @@ export default function DashboardDesign({
   function handleNewTaskSubmit(event) { // Checks task fields before invoking the API handler.
     event.preventDefault(); // Uses field-level feedback instead of native browser popups.
     const parsedDate = parseDayFirstDate(newTaskDate); // Parses the entered due date.
+    const hasSelectedProject = projects.some((project) => String(project.id) === String(newTaskProjectId));
     const taskErrors = { // Builds individual validation states for the task fields.
       title: !newTaskTitle.trim(), // Requires a non-blank task title.
+      project: !hasSelectedProject, // Requires choosing an existing project.
       assignee: !newTaskPeople.trim() || !availablePeople.some((person) => person.toLowerCase() === newTaskPeople.trim().toLowerCase()), // Requires an existing assignee selection.
       priority: !newTaskPriority.trim(), // Requires a selected priority.
       date: !parsedDate || isDateBeforeToday(parsedDate), // Requires a valid non-past due date.
@@ -167,10 +287,10 @@ export default function DashboardDesign({
   }
   function handleNewProjectSubmit(event) { // Checks project fields before invoking the API handler.
     event.preventDefault(); // Uses field-level feedback instead of native browser popups.
+    const parsedDeadline = parseDayFirstDate(newProjectDeadline);
     const projectErrors = { // Builds individual validation states for project fields.
       name: !newProjectName.trim(), // Requires a non-blank project name.
-      date: (Boolean(newProjectTime) && !newProjectDate) || (Boolean(newProjectDate) && isDateBeforeToday(newProjectDate)), // Requires a valid date when a time is entered.
-      time: (Boolean(newProjectDate) && !newProjectTime) || (Boolean(newProjectTime) && (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(newProjectTime) || newProjectTime === '00:00')), // Requires a valid time when a date is entered.
+      deadline: Boolean(newProjectDeadline) && (!parsedDeadline || isDateBeforeToday(parsedDeadline)), // Allows an optional valid future deadline.
     };
     setNewProjectFieldErrors(projectErrors); // Highlights only the invalid project fields.
     if (Object.values(projectErrors).some(Boolean)) return; // Prevents API submission while a required field is invalid.
@@ -189,7 +309,6 @@ export default function DashboardDesign({
     handleCreatePerson(event); // Submits the complete form through the existing handler.
   }
   const [isNewTaskPersonLocked, setIsNewTaskPersonLocked] = useState(false);
-  const [isNewProjectPersonLocked, setIsNewProjectPersonLocked] = useState(false);
   const peoplePicker = (
     <PeoplePicker
       id="new-task-people"
@@ -209,6 +328,9 @@ export default function DashboardDesign({
   const parsedNewTaskDate = parseDayFirstDate(newTaskDate);
   const isNewTaskDateInvalid = Boolean(newTaskDate) && !parsedNewTaskDate;
   const isNewTaskDateBeforeToday = isDateBeforeToday(parsedNewTaskDate);
+  const parsedNewProjectDeadline = parseDayFirstDate(newProjectDeadline);
+  const isNewProjectDeadlineInvalid = Boolean(newProjectDeadline) && !parsedNewProjectDeadline;
+  const isNewProjectDeadlineBeforeToday = isDateBeforeToday(parsedNewProjectDeadline);
   const profileImageInputRef = useRef(null);
   const [isProfilePanelOpen, setIsProfilePanelOpen] = useState(false);
   const [selectedTeamPerson, setSelectedTeamPerson] = useState(() => {
@@ -263,14 +385,19 @@ export default function DashboardDesign({
   const [draftProfileImage, setDraftProfileImage] = useState(profileImage); // Keeps the edited photo preview.
   const [profileImageError, setProfileImageError] = useState('');
   const [isSavingProfile, setIsSavingProfile] = useState(false);
-  const projectGroups = projects.map((project) => ({
-    ...project,
-    tasks: tasks.filter((task) => (
+  const projectGroups = projects
+    .filter((project) => isTeamLead || dashboardTasks.some((task) => (
       String(task.project_id ?? task.project?.id ?? '') === String(project.id)
       || task.project?.name === project.name
-    )),
-  }));
-  const recentTasks = tasks.slice(0, 3);
+    )))
+    .map((project) => ({
+      ...project,
+      tasks: dashboardTasks.filter((task) => (
+        String(task.project_id ?? task.project?.id ?? '') === String(project.id)
+        || task.project?.name === project.name
+      )),
+    }));
+  const recentTasks = dashboardTasks.slice(0, 3);
   useEffect(() => { // Loads fresh roles only while the profile drawer is open.
     if (!isProfilePanelOpen) return undefined; // Skips the request when the drawer is closed.
     const controller = new AbortController(); // Cancels the request when the drawer closes.
@@ -399,8 +526,8 @@ export default function DashboardDesign({
     return updateSucceeded;
   }
 
-  async function handleTeamMemberDelete(person) {
-    const deletionSucceeded = await onDeleteTeamMember?.(person);
+  async function handleTeamMemberDelete(person, taskAssignments) {
+    const deletionSucceeded = await onDeleteTeamMember?.(person, taskAssignments);
     if (deletionSucceeded !== false) {
       updateSelectedTeamPerson('');
       setCurrentPage('team');
@@ -440,16 +567,32 @@ export default function DashboardDesign({
               <span className="brand-mark" aria-hidden="true">Z</span>
               <span>zendo</span>
             </button>
-            <ProfileAvatar
-              className="mobile-header-avatar"
-              imageSrc={profileImage}
-              name={profileName}
-              onClick={openProfilePanel}
-            />
+            {!isTeamLead ? (
+              <div className="mobile-header-identity">
+                <div className="mobile-header-profile-details">
+                  <strong>{profileName}</strong>
+                  <span>{profilePosition || 'Team Member'}</span>
+                </div>
+                <ProfileAvatar
+                  className="mobile-header-avatar"
+                  imageSrc={profileImage}
+                  name={profileName}
+                  onClick={openProfilePanel}
+                />
+              </div>
+            ) : (
+              <ProfileAvatar
+                className="mobile-header-avatar"
+                imageSrc={profileImage}
+                name={profileName}
+                onClick={openProfilePanel}
+              />
+            )}
           </header>
         )}
         <Sidebar
           currentPage={currentPage}
+          currentUser={user}
           setCurrentPage={setCurrentPage}
           onLogout={onLogout}
           mobileOpen={isMobileMenuOpen}
@@ -466,13 +609,18 @@ export default function DashboardDesign({
                 </svg>
               </label>
             )}
-            headerUserClassName={'header-profile' /* Keeps the profile aligned as before. */}
             profile={{
               className: 'projects-profile-avatar', // Preserves the existing avatar style.
               onClick: openProfilePanel, // Opens the existing profile panel.
               imageSrc: profileImage, // Supplies the signed-in user's photo.
               name: profileName, // Supplies the signed-in user's name.
             }}
+            headerUserClassName={isTeamLead ? 'header-profile' : 'header-profile employee-header-profile'}
+            userDetails={!isTeamLead ? {
+              className: 'dashboard-profile-details',
+              name: profileName,
+              position: profilePosition || 'Team Member',
+            } : undefined}
           />
         )}
             
@@ -480,7 +628,7 @@ export default function DashboardDesign({
           {newPersonNotice && <p className="new-person-success-notice" role="status">{newPersonNotice}</p>}
           {currentPage === 'tasks' ? (
             <MyTasks
-              tasks={tasks}
+              tasks={dashboardTasks}
               currentUser={user /* Provides role and ownership data for task delete controls. */}
               currentUserId={user?.id}
               onMarkNotificationsRead={handleMarkNotificationsRead}
@@ -519,7 +667,8 @@ export default function DashboardDesign({
           ) : currentPage === 'team' ? (
             <TeamOverview
               members={teamMembers}
-              tasks={tasks}
+              tasks={isTeamLead ? tasks : dashboardTasks}
+              currentUser={user}
               error={teamProfileError || tasksError}
               currentUserId={user?.id}
               onMarkNotificationsRead={handleMarkNotificationsRead}
@@ -533,26 +682,23 @@ export default function DashboardDesign({
             />
           ) : currentPage === 'team-member' ? (
             <Team
-              person={selectedTeamPerson}
+              person={isTeamLead ? selectedTeamPerson : profileName}
               currentUser={user /* Provides role and ownership data for member task delete controls. */}
               members={teamMembers}
-              tasks={tasks}
+              tasks={isTeamLead ? tasks : dashboardTasks}
               currentUserId={user?.id}
               onMarkNotificationsRead={handleMarkNotificationsRead}
               onOpenTask={openTaskFromPersonalPanel}
               canManageMember={isTeamLead /* Shows member management and delete menus only to Team Leads. */}
               profileError={teamProfileError || tasksError}
-              onBackToTeam={() => setCurrentPage('team')}
+              onBackToTeam={isTeamLead ? () => setCurrentPage('team') : undefined}
               onProfileImageChange={onTeamProfileImageChange}
               onDeleteMember={handleTeamMemberDelete}
               onUpdateMember={handleTeamMemberUpdate}
               onEditTask={handleEditTask}
               onDeleteTask={handleDeleteTask}
               onNewTask={() => openNewTaskModal({ person: selectedTeamPerson, personLocked: true }) /* Prefills and locks the member assignee. */}
-              onNewProject={() => {
-                setIsNewProjectPersonLocked(true);
-                openNewProjectModal(selectedTeamPerson);
-              }}
+              onNewProject={openNewProjectModal}
             />
           ) : (
             <>
@@ -585,10 +731,7 @@ export default function DashboardDesign({
                 <button
                   className="content-button light"
                   type="button"
-                  onClick={() => {
-                    setIsNewProjectPersonLocked(false);
-                    openNewProjectModal();
-                  }}
+                  onClick={openNewProjectModal}
                 >
                   <span>+</span> New project
                 </button>
@@ -603,7 +746,7 @@ export default function DashboardDesign({
                 <span className="content-card-icons" aria-hidden="true">
                   <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 2.5 2.5L16 9"/></svg>
                 </span>
-                <h1>{tasks.length}</h1> {/* Shows the current API task count, which decreases after deletion. */}
+                <h1>{dashboardTasks.length}</h1> {/* Shows the signed-in user's task count for ordinary employees. */}
               </div>
               <p>{completedTaskCount} completed</p>
             </div>
@@ -835,7 +978,7 @@ export default function DashboardDesign({
             <div className="new-task-modal-heading">
               <div>
                 <h2 id="new-project-modal-title">Create a new project</h2>
-                <p>Add a project and its tasks to your workspace.</p>
+                <p>Add a project to your workspace.</p>
               </div>
               <button
                 className="new-task-modal-close"
@@ -868,143 +1011,26 @@ export default function DashboardDesign({
                   {REQUIRED_FIELD_MESSAGE} {/* Explains that project name is required. */}
                 </p>
               )}
-              <div className="new-project-task-list">
-                {newProjectTasks.map((task, index) => (
-                  <div className="new-project-task-row" key={task.key}>
-                    <label htmlFor={`new-project-task-title-${task.key}`}>
-                      {index === 0 ? 'Task name' : `Task name ${index + 1}`}
-                    </label>
-                    <input
-                      id={`new-project-task-title-${task.key}`}
-                      type="text"
-                      value={task.title}
-                      onChange={(event) => {
-                        setNewProjectTasks((currentTasks) => currentTasks.map((currentTask, taskIndex) => (
-                          currentTask.key === task.key
-                            ? { ...currentTask, title: event.target.value }
-                            : currentTask
-                        )));
-                        if (newProjectError) setNewProjectError('');
-                      }}
-                    />
-                    <div className={`new-project-people-controls${index > 0 ? ' has-remove' : ''}`}>
-                      <div className="new-project-people-field">
-                        <PeoplePicker
-                          id={`new-project-task-people-${task.key}`}
-                          value={task.people}
-                          people={availablePeople}
-                          readOnly={isNewProjectPersonLocked}
-                          onChange={(people) => {
-                            setNewProjectTasks((currentTasks) => currentTasks.map((currentTask) => (
-                              currentTask.key === task.key
-                                ? { ...currentTask, people }
-                                : currentTask
-                            )));
-                            if (newProjectError) setNewProjectError('');
-                          }}
-                        />
-                      </div>
-                      {index > 0 && (
-                        <button
-                          className="new-project-remove-task"
-                          type="button"
-                          aria-label={`Remove task ${index + 1}`}
-                          onClick={() => setNewProjectTasks((currentTasks) => currentTasks.filter(
-                            (currentTask) => currentTask.key !== task.key
-                          ))}
-                        >
-                          <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3" />
-                          </svg>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <button
-                className="new-project-add-task"
-                type="button"
-                onClick={() => addNewProjectTask(
-                  isNewProjectPersonLocked ? selectedTeamPerson : ''
-                )}
-              >
-                <span aria-hidden="true">+</span> Add another task
-              </button>
-              <label htmlFor="new-project-priority">Priority</label>
-              <select
-                id="new-project-priority"
-                value={newProjectPriority}
-                onChange={(event) => {
-                  setNewProjectPriority(event.target.value);
-                  if (newProjectError) setNewProjectError('');
+              <label htmlFor="new-project-deadline">Deadline</label>
+              <DayFirstDatePicker
+                id="new-project-deadline"
+                value={newProjectDeadline}
+                minDate={getTodayDateInputValue()}
+                invalid={newProjectFieldErrors.deadline || isNewProjectDeadlineInvalid || isNewProjectDeadlineBeforeToday}
+                describedBy={isNewProjectDeadlineInvalid || isNewProjectDeadlineBeforeToday ? 'new-project-deadline-error' : undefined}
+                onValueChange={(value) => {
+                    setNewProjectDeadline(value);
+                    setNewProjectFieldErrors((errors) => ({ ...errors, deadline: false }));
+                    if (newProjectError) setNewProjectError('');
                 }}
-              >
-                <option value="High">High</option>
-                <option value="Medium">Medium</option>
-                <option value="Low">Low</option>
-              </select>
-              <div className="new-project-datetime">
-                <div>
-                  <label htmlFor="new-project-date">Date</label>
-                  <input
-                    id="new-project-date"
-                    lang="en-GB"
-                    type="date"
-                    className={`task-date-input${isDateBeforeToday(newProjectDate) ? ' date-invalid' : ''}`}
-                    style={newProjectFieldErrors.date ? { border: '1.5px solid #ef4444' } : undefined} // Highlights a missing or invalid project date.
-                    min={getTodayDateInputValue()}
-                    value={newProjectDate}
-                    onChange={(event) => {
-                      setNewProjectDate(event.target.value);
-                      setNewProjectFieldErrors((errors) => ({ ...errors, date: false })); // Clears the date error after entry.
-                      if (newProjectError) setNewProjectError('');
-                    }}
-                    aria-invalid={newProjectFieldErrors.date || isDateBeforeToday(newProjectDate)} // Exposes the project date validation state.
-                    aria-describedby={newProjectFieldErrors.date ? 'new-project-date-required-error' : isDateBeforeToday(newProjectDate) ? 'new-project-date-error' : undefined} // Links date errors to their message.
-                  />
-                  {newProjectFieldErrors.date && !newProjectDate && ( // Shows an error below a missing required project date.
-                    <p className="new-task-modal-error" id="new-project-date-required-error" role="alert">
-                      {REQUIRED_FIELD_MESSAGE} {/* Explains that a date is required when a time is entered. */}
-                    </p>
-                  )}
-                  {isDateBeforeToday(newProjectDate) && (
-                    <span className="task-date-error" id="new-project-date-error">
-                      Please select today or a future date
-                    </span>
-                  )}
-                </div>
-                <div>
-                  <label htmlFor="new-project-time">Time</label>
-                  <input
-                    id="new-project-time"
-                    type="text"
-                    value={newProjectTime}
-                    placeholder="HH:MM"
-                    inputMode="numeric"
-                    maxLength={5}
-                    style={newProjectFieldErrors.time ? { border: '1.5px solid #ef4444' } : undefined} // Highlights a missing or invalid project time.
-                    onChange={(event) => {
-                      const digits = event.target.value.replace(/\D/g, '').slice(0, 4);
-                      const formattedTime = digits.length > 2
-                        ? `${digits.slice(0, 2)}:${digits.slice(2)}`
-                        : digits.length === 2
-                          ? `${digits}:`
-                          : digits;
-                      setNewProjectTime(formattedTime);
-                      setNewProjectFieldErrors((errors) => ({ ...errors, time: false })); // Clears the time error after entry.
-                      if (newProjectError) setNewProjectError('');
-                    }}
-                    aria-invalid={newProjectFieldErrors.time} // Exposes project time validation state accessibly.
-                    aria-describedby={newProjectFieldErrors.time ? 'new-project-time-error' : undefined} // Links the time warning to its input.
-                  />
-                  {newProjectFieldErrors.time && ( // Shows an error directly below a missing or invalid time.
-                    <p className="new-task-modal-error" id="new-project-time-error" role="alert">
-                      {REQUIRED_FIELD_MESSAGE} {/* Explains that the project time is required with a date. */}
-                    </p>
-                  )}
-                </div>
-              </div>
+              />
+              {(isNewProjectDeadlineInvalid || isNewProjectDeadlineBeforeToday) && (
+                <span className="task-date-error" id="new-project-deadline-error">
+                  {isNewProjectDeadlineInvalid
+                    ? 'Enter a valid date as DD/MM/YYYY'
+                    : 'Please select today or a future deadline'}
+                </span>
+              )}
               {newProjectError && (
                 <p className="new-task-modal-error" id="new-project-error" role="alert">
                   {newProjectError}
@@ -1075,6 +1101,32 @@ export default function DashboardDesign({
                   {REQUIRED_FIELD_MESSAGE} {/* Explains that task title is required. */}
                 </p>
               )}
+              <label htmlFor="new-task-project">Project</label>
+              <select
+                id="new-task-project"
+                required
+                value={newTaskProjectId}
+                onChange={(event) => {
+                  setNewTaskProjectId(event.target.value);
+                  setNewTaskFieldErrors((errors) => ({ ...errors, project: false }));
+                  if (newTaskError) setNewTaskError('');
+                }}
+                aria-invalid={newTaskFieldErrors.project}
+                aria-describedby={newTaskFieldErrors.project ? 'new-task-project-error' : undefined}
+                style={newTaskFieldErrors.project ? { border: '1.5px solid #ef4444' } : undefined}
+              >
+                <option value="">Select a project</option>
+                {projects.filter((project) => project.id != null).map((project) => (
+                  <option key={project.id} value={String(project.id)}>
+                    {project.name}
+                  </option>
+                ))}
+              </select>
+              {newTaskFieldErrors.project && (
+                <p className="new-task-modal-error" id="new-task-project-error" role="alert">
+                  Zəhmət olmasa layihə seçin
+                </p>
+              )}
               {peoplePicker}
               <label htmlFor="new-task-priority">Priority</label>
               <select
@@ -1100,33 +1152,27 @@ export default function DashboardDesign({
               )}
               <div className="task-date-time-fields">
                 <div>
-                  <label htmlFor="new-task-date">Date</label>
-                  <input
+                  <label htmlFor="new-task-date">Deadline</label>
+                  <DayFirstDatePicker
                     id="new-task-date"
-                    className={`task-date-input${isNewTaskDateInvalid || isNewTaskDateBeforeToday ? ' date-invalid' : ''}`}
-                    type="text"
-                    required={true /* Requires a due date for task creation. */}
                     value={newTaskDate}
-                    onChange={(event) => {
-                      const formattedDate = formatDayFirstDateInput(event.target.value);
-                      const parsedDate = parseDayFirstDate(formattedDate);
+                    minDate={getTodayDateInputValue()}
+                    required
+                    invalid={newTaskFieldErrors.date || isNewTaskDateInvalid || isNewTaskDateBeforeToday}
+                    describedBy={newTaskFieldErrors.date ? 'new-task-required-date-error' : isNewTaskDateInvalid || isNewTaskDateBeforeToday ? 'new-task-date-error' : undefined}
+                    onValueChange={(value) => {
+                      const parsedDate = parseDayFirstDate(value);
                       if (parsedDate && isDateBeforeToday(parsedDate)) {
                         const today = getTodayDateInputValue();
                         setNewTaskDate(`${today.slice(8, 10)}/${today.slice(5, 7)}/${today.slice(0, 4)}`);
-                        setNewTaskFieldErrors((errors) => ({ ...errors, date: false })); // Clears the date error when correcting a past date.
+                        setNewTaskFieldErrors((errors) => ({ ...errors, date: false }));
                         setNewTaskError('Past dates are not allowed. The date was changed to today.');
                         return;
                       }
-                      setNewTaskDate(formattedDate);
-                      setNewTaskFieldErrors((errors) => ({ ...errors, date: false })); // Clears the date error while typing.
+                      setNewTaskDate(value);
+                      setNewTaskFieldErrors((errors) => ({ ...errors, date: false }));
                       if (newTaskError) setNewTaskError('');
                     }}
-                    placeholder="DD/MM/YYYY"
-                    inputMode="numeric"
-                    maxLength={10}
-                    aria-invalid={newTaskFieldErrors.date || isNewTaskDateInvalid || isNewTaskDateBeforeToday} // Exposes due-date validation state.
-                    aria-describedby={newTaskFieldErrors.date ? 'new-task-required-date-error' : isNewTaskDateInvalid || isNewTaskDateBeforeToday ? 'new-task-date-error' : undefined} // Links date errors to their message.
-                    style={newTaskFieldErrors.date ? { border: '1.5px solid #ef4444' } : undefined} // Highlights an empty or invalid due date in red.
                   />
                   {newTaskFieldErrors.date && !newTaskDate.trim() && ( // Shows an error directly below a missing due date.
                     <p className="new-task-modal-error" id="new-task-required-date-error" role="alert">

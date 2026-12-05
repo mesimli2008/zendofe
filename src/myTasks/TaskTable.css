@@ -14,7 +14,7 @@
 
 .task-table {
   width: 100%;
-  min-width: 760px;
+  min-width: 1180px;
   border-collapse: collapse;
   text-align: left;
 }
@@ -52,6 +52,24 @@
 .task-name-heading,
 .task-name-cell {
   min-width: 240px;
+}
+
+.task-row-number-heading,
+.task-row-number-cell {
+  width: 52px;
+  min-width: 52px;
+  text-align: center;
+}
+
+.task-created-by-heading,
+.task-created-by-cell {
+  min-width: 140px;
+}
+
+.task-created-at-heading,
+.task-created-at-cell {
+  min-width: 112px;
+  white-space: nowrap;
 }
 
 .task-person {

@@ -6,6 +6,7 @@ const originalFetch = global.fetch;
 
 afterEach(() => {
   global.fetch = originalFetch;
+  sessionStorage.removeItem('zendoSelectedTeamPerson');
 });
 
 test('mobile navigation drawer closes after selecting a page or clicking outside', () => {
@@ -24,7 +25,7 @@ test('mobile navigation drawer closes after selecting a page or clicking outside
     fireEvent.click(menuToggle);
 
     expect(menuToggle).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: 'Tasks' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All Tasks' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'People' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
     expect(menuToggle).toHaveAttribute('aria-expanded', 'false');
@@ -83,7 +84,7 @@ test('changing a My Tasks table status sends the active user in the PUT body and
   global.fetch = jest.fn(async (url, options = {}) => { // Mocks the dashboard task and user endpoints.
     requests.push({ url, options }); // Records every API request.
     if (url === `${API_BASE_URL}/tasks/12` && options.method === 'PUT') { persistedTask = { ...persistedTask, ...JSON.parse(options.body) }; return { ok: true, status: 200, json: async () => ({ data: persistedTask }) }; } // Persists and returns the status update.
-    const data = url === `${API_BASE_URL}/tasks?status=todo` ? [persistedTask] : url === `${API_BASE_URL}/users` ? [user] : []; // Returns the task only through server-side filtering, not the shared task cache.
+    const data = url.startsWith(`${API_BASE_URL}/tasks?`) && url.includes('status=todo') ? [persistedTask] : url === `${API_BASE_URL}/users` ? [user] : []; // Returns the task only through server-side filtering, not the shared task cache.
     return { ok: true, status: 200, json: async () => ({ data }) }; // Provides a valid backend response.
   });
   render(<Dashboard user={user} onLogout={() => {}} onUserUpdate={() => {}} />); // Renders the dashboard with a filtered-only task.
@@ -270,16 +271,89 @@ test('ordinary employees can create tasks but cannot open the add-person UI', as
 
   window.location.hash = '#dashboard';
   render(<Dashboard user={{ id: 8, name: 'Regular Employee', role: 'employee', token: 'employee-token' }} onLogout={() => {}} onUserUpdate={() => {}} />);
+  expect(screen.getByRole('button', { name: 'My Profile' })).toBeInTheDocument();
   expect(await screen.findByRole('button', { name: /New Task/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'My Tasks' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /New People/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('dialog', { name: 'Add a new person' })).not.toBeInTheDocument();
 
   window.location.hash = '#team';
   fireEvent(window, new Event('hashchange'));
-  expect(await screen.findByRole('heading', { name: 'Team' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Regular Employee' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Add Member' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Back to Team' })).not.toBeInTheDocument();
   expect(screen.queryByRole('dialog', { name: 'Add a new person' })).not.toBeInTheDocument();
   expect(requests.filter(({ url, options }) => url === `${API_BASE_URL}/users` && options.method === 'POST')).toHaveLength(0);
+});
+
+test('ordinary employees see and create only their own dashboard, People, and My Tasks items', async () => {
+  const user = { id: 8, name: 'Ada Worker', position: 'Designer', email: 'ada@example.test', role: 'employee' };
+  const otherUser = { id: 9, name: 'Grace Hopper', position: 'Engineer', email: 'grace@example.test' };
+  let activeTasks = [
+    { id: 20, title: 'Ada personal task', status: 'todo', user_id: 8, user },
+    { id: 21, title: 'Grace personal task', status: 'done', user_id: 9, user: otherUser },
+  ];
+  const requests = [];
+  global.fetch = jest.fn(async (url, options = {}) => {
+    requests.push({ url, options });
+    let data = [];
+    if (url === `${API_BASE_URL}/tasks` && options.method === 'POST') {
+      const createdTask = { id: 22, ...JSON.parse(options.body), user };
+      activeTasks = [createdTask, ...activeTasks];
+      data = createdTask;
+    } else if (url === `${API_BASE_URL}/tasks` && !options.method) {
+      data = activeTasks;
+    } else if (url === `${API_BASE_URL}/users` && !options.method) {
+      data = [user, otherUser];
+    }
+    return { ok: true, status: 200, json: async () => ({ data }) };
+  });
+
+  window.location.hash = '#dashboard';
+  render(<Dashboard user={user} onLogout={() => {}} onUserUpdate={() => {}} />);
+
+  const employeeHeader = document.querySelector('.employee-header-profile');
+  expect(within(employeeHeader).getByText('Ada Worker')).toBeInTheDocument();
+  expect(within(employeeHeader).getByText('Designer')).toBeInTheDocument();
+  const dashboardStats = screen.getByRole('heading', { name: 'Total Tasks' }).closest('.content-card');
+  await waitFor(() => expect(within(dashboardStats).getByRole('heading', { level: 1 })).toHaveTextContent('1'));
+  expect(within(dashboardStats).getByText('0 completed')).toBeInTheDocument();
+  expect(screen.getByText('Ada personal task')).toBeInTheDocument();
+  expect(screen.queryByText('Grace personal task')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'My Tasks' }));
+  expect(screen.getByRole('heading', { name: 'My Tasks' })).toBeInTheDocument();
+  const taskStats = screen.getByRole('heading', { name: 'Total Tasks' }).closest('.card');
+  await waitFor(() => expect(within(taskStats).getByText('1')).toBeInTheDocument());
+  expect(screen.getByRole('button', { name: 'View details for Ada personal task' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'View details for Grace personal task' })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'New Task' }));
+  expect(screen.getByLabelText('People')).toHaveValue('Ada Worker');
+  expect(screen.getByLabelText('People')).toHaveAttribute('readonly');
+  fireEvent.change(document.getElementById('new-task-title'), { target: { value: 'New personal task' } });
+  fireEvent.change(document.getElementById('new-task-date'), { target: { value: '31/12/2099' } });
+  fireEvent.change(document.getElementById('new-task-time'), { target: { value: '10:30' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
+
+  expect(await screen.findByRole('button', { name: 'View details for New personal task' })).toBeInTheDocument();
+  await waitFor(() => expect(within(taskStats).getByText('2')).toBeInTheDocument());
+  const createRequest = requests.find(({ url, options }) => url === `${API_BASE_URL}/tasks` && options.method === 'POST');
+  expect(JSON.parse(createRequest.options.body).user_id).toBe(8);
+
+  fireEvent.click(screen.getByRole('button', { name: 'My Profile' }));
+  expect(await screen.findByRole('heading', { name: 'Ada Worker' })).toBeInTheDocument();
+  expect(screen.getByText('ada@example.test')).toBeInTheDocument();
+  expect(screen.queryByText('Grace Hopper')).not.toBeInTheDocument();
+  expect(screen.queryByText('grace@example.test')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Add Member' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /2 tasks/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Back to Team' })).not.toBeInTheDocument();
+  expect(screen.getByText('ada@example.test')).toBeInTheDocument();
+  expect(screen.getByText('All-time tasks').nextElementSibling).toHaveTextContent('2');
+  expect(screen.getByRole('heading', { name: 'Ada personal task' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'New personal task' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Grace personal task' })).not.toBeInTheDocument();
 });
 
 test('Team Leads can create a Team Lead from the Team Add Member modal', async () => {
@@ -294,6 +368,11 @@ test('Team Leads can create a Team Lead from the Team Add Member modal', async (
 
   window.location.hash = '#team';
   render(<Dashboard user={{ id: 5, name: 'Team Lead', role: 'team_lead', token: 'lead-token' }} onLogout={() => {}} onUserUpdate={() => {}} />);
+  expect(screen.getByRole('button', { name: 'All Tasks' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'All Tasks' }));
+  expect(await screen.findByRole('heading', { name: 'All Tasks' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Team' }));
+  expect(screen.getByRole('button', { name: 'Team' })).toBeInTheDocument();
   fireEvent.click(await screen.findByRole('button', { name: 'Add Member' }));
 
   const dialog = screen.getByRole('dialog', { name: 'Add a new person' });
@@ -314,4 +393,56 @@ test('Team Leads can create a Team Lead from the Team Add Member modal', async (
     position: 'Team Lead',
     role: 'team_lead',
   });
+});
+
+test('deleting a member sends task assignments and refreshes users and tasks', async () => {
+  const lead = { id: 1, name: 'Team Lead', role: 'team_lead' };
+  const removedMember = { id: 7, name: 'Taylor Reed', position: 'Designer' };
+  const replacement = { id: 8, name: 'Kazim Aliyev', position: 'Developer' };
+  const memberTask = {
+    id: 31,
+    title: 'Taylor task',
+    status: 'todo',
+    user_id: removedMember.id,
+    user: removedMember,
+  };
+  let users = [lead, removedMember, replacement];
+  let tasks = [memberTask];
+  const requests = [];
+  global.fetch = jest.fn(async (url, options = {}) => {
+    requests.push({ url, options });
+    if (url === `${API_BASE_URL}/users/7` && options.method === 'DELETE') {
+      users = [lead, replacement];
+      tasks = [{ ...memberTask, user_id: lead.id, user: lead }];
+      return { ok: true, status: 204, json: async () => null };
+    }
+    if (url === `${API_BASE_URL}/users` && !options.method) {
+      return { ok: true, status: 200, json: async () => ({ data: users }) };
+    }
+    if (url === `${API_BASE_URL}/tasks` && !options.method) {
+      return { ok: true, status: 200, json: async () => ({ data: tasks }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ data: [] }) };
+  });
+
+  sessionStorage.setItem('zendoSelectedTeamPerson', removedMember.name);
+  window.location.hash = '#team-member';
+  render(<Dashboard user={lead} onLogout={() => {}} onUserUpdate={() => {}} />);
+
+  expect(await screen.findByRole('heading', { name: removedMember.name })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: memberTask.title })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: `More options for ${removedMember.name}` }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+  expect(screen.getByRole('checkbox', { name: `Tapşırığı seç: ${memberTask.title}` })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Sil' }));
+
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Team' })).toBeInTheDocument());
+  const deleteRequest = requests.find(({ url, options }) => url === `${API_BASE_URL}/users/7` && options.method === 'DELETE');
+  expect(JSON.parse(deleteRequest.options.body)).toEqual({
+    task_assignments: [{ task_id: memberTask.id, new_user_id: lead.id }],
+  });
+  expect(requests.filter(({ url, options }) => url === `${API_BASE_URL}/users` && !options.method)).toHaveLength(2);
+  expect(requests.filter(({ url, options }) => url === `${API_BASE_URL}/tasks` && !options.method)).toHaveLength(2);
+  expect(screen.queryByRole('button', { name: /Taylor Reed/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Kazim Aliyev/ })).toBeInTheDocument();
 });

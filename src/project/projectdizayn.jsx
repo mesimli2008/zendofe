@@ -48,6 +48,7 @@ function ProjectDesign({
   getPriorityClass,
   formatDeadline,
   getColumnTasks,
+  getColumnTaskCount,
   handleTaskDragStart,
   handleColumnDragOver,
   handleColumnDrop,
@@ -169,78 +170,80 @@ return (
             <ProjectFiles tasks={projectFileTasks} /> {/* Shows all notes and images across the project tasks. */}
           </>
         ) : (
-          <div className="project-columns">
-            {columns.map((column) => (
-            <div
-              className="project-column"
-              key={column.status}
-              onDragOver={handleColumnDragOver}
-              onDrop={(event) => handleColumnDrop(event, column.status)}
-            >
-              <p className="project-column-heading">
-                <span>{column.title}</span>
-                <span className="project-column-count">{getColumnTasks(column.status).length}</span>
-              </p>
-              {getColumnTasks(column.status).map((task) => {
-                const index = tasks.indexOf(task);
-                const canDragTask = isTeamLead || isTaskOwner(task, currentUser); // Allows leads and owners matched by id or name to drag this card.
-                const priority = getTaskPriority(task);
+          <>
+            <div className="project-columns">
+              {columns.map((column) => (
+                <div
+                  className="project-column"
+                  key={column.status}
+                  onDragOver={handleColumnDragOver}
+                  onDrop={(event) => handleColumnDrop(event, column.status)}
+                >
+                  <p className="project-column-heading">
+                    <span>{column.title}</span>
+                    <span className="project-column-count">{getColumnTaskCount(column.status)}</span>
+                  </p>
+                  {getColumnTasks(column.status).map((task) => {
+                    const index = tasks.indexOf(task);
+                    const canDragTask = isTeamLead || isTaskOwner(task, currentUser); // Allows leads and owners matched by id or name to drag this card.
+                    const priority = getTaskPriority(task);
 
-                return (
-                    <div
-                      className={`project-task${canDragTask ? ' project-task-draggable' : ' project-task-static'}`} // Uses the correct card cursor for its permission.
-                      key={getTaskId(task, index)}
-                      draggable={canDragTask} // Blocks dragging cards the active user cannot move.
-                      onDragStart={canDragTask ? (event) => handleTaskDragStart(event, task, index) : undefined} // Omits drag start for unauthorized cards.
-                  >
-                    <button
-                      className="project-task-main"
-                      type="button"
-                      onClick={() => openEditModal(task)}
-                      aria-label={`View details for ${task.title}`}
-                    >
-                      <span className="project-task-meta">
-                        <span className="project-task-deadline">
-                          <span aria-hidden="true">▦</span> {formatDeadline(task.due_date)}
-                        </span>
-                        <span className={`project-task-priority priority-${getPriorityClass(priority)}`}>
-                          {priority.toUpperCase()}
-                        </span>
-                      </span>
-                      <span className="project-task-title">{task.title}</span>
-                    </button>
-                    <div className="project-task-actions">
-                      {isTeamLead && ( // Renders the board delete icon only for Team Leads.
-                        <button
-                          className="project-task-action"
-                          type="button"
-                          aria-label={`Delete ${task.title}`}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onDeleteTask?.(task);
-                          }}
-                        >
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
-                        </button>
-                      )}
-                      <button
-                        className="project-task-action"
-                        type="button"
-                        aria-label={`Edit ${task.title}`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          openEditModal(task);
-                        }}
+                    return (
+                      <div
+                        className={`project-task${canDragTask ? ' project-task-draggable' : ' project-task-static'}`} // Uses the correct card cursor for its permission.
+                        key={getTaskId(task, index)}
+                        draggable={canDragTask} // Blocks dragging cards the active user cannot move.
+                        onDragStart={canDragTask ? (event) => handleTaskDragStart(event, task, index) : undefined} // Omits drag start for unauthorized cards.
                       >
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.5-.8 4.3 4.3-.8L19.7 7.8a2.1 2.1 0 0 0-3-3L4 16.5Z"/><path d="m14.8 6.7 3 3"/></svg>
-                      </button>
-                    </div>
-                  </div>
-              );
-            })}
+                        <button
+                          className="project-task-main"
+                          type="button"
+                          onClick={() => openEditModal(task)}
+                          aria-label={`View details for ${task.title}`}
+                        >
+                          <span className="project-task-meta">
+                            <span className="project-task-deadline">
+                              <span aria-hidden="true">▦</span> {formatDeadline(task.due_date)}
+                            </span>
+                            <span className={`project-task-priority priority-${getPriorityClass(priority)}`}>
+                              {priority.toUpperCase()}
+                            </span>
+                          </span>
+                          <span className="project-task-title">{task.title}</span>
+                        </button>
+                        <div className="project-task-actions">
+                          {isTeamLead && ( // Renders the board delete icon only for Team Leads.
+                            <button
+                              className="project-task-action"
+                              type="button"
+                              aria-label={`Delete ${task.title}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onDeleteTask?.(task);
+                              }}
+                            >
+                              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
+                            </button>
+                          )}
+                          <button
+                            className="project-task-action"
+                            type="button"
+                            aria-label={`Edit ${task.title}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openEditModal(task);
+                            }}
+                          >
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.5-.8 4.3 4.3-.8L19.7 7.8a2.1 2.1 0 0 0-3-3L4 16.5Z"/><path d="m14.8 6.7 3 3"/></svg>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
             </div>
-            ))}
-          </div>
+          </>
         )}
 
       </div>

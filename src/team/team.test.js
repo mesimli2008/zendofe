@@ -105,15 +105,18 @@ test('Team Leads can open New Project from the member profile', () => { // Verif
   expect(onNewProject).toHaveBeenCalledTimes(1); // Opens the existing project dialog callback once.
 });
 
-test('requires confirmation before deleting the team member', () => {
+test('requires confirmation before deleting the team member', async () => {
   const onDeleteMember = jest.fn();
   render(<Team person="Taylor Reed" currentUser={{ position: 'Team Lead' }} canManageMember onDeleteMember={onDeleteMember} />); // Allows the lead-only member management menu.
 
   fireEvent.click(screen.getByRole('button', { name: 'More options for Taylor Reed' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
-  expect(screen.getByRole('dialog', {
-    name: 'Are you sure you want to delete this member?',
-  })).toBeInTheDocument();
+  const confirmationDialog = screen.getByRole('dialog', {
+    name: 'Bu işçini silmək istədiyinizə əminsiniz?',
+  });
+  expect(confirmationDialog).toBeInTheDocument();
+  expect(within(confirmationDialog).queryByRole('combobox')).not.toBeInTheDocument();
+  expect(within(confirmationDialog).queryByRole('group')).not.toBeInTheDocument();
   expect(onDeleteMember).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -122,9 +125,103 @@ test('requires confirmation before deleting the team member', () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'More options for Taylor Reed' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-  expect(onDeleteMember).toHaveBeenCalledTimes(1);
-  expect(onDeleteMember).toHaveBeenCalledWith('Taylor Reed');
+  fireEvent.click(screen.getByRole('button', { name: 'Sil' }));
+  await waitFor(() => {
+    expect(onDeleteMember).toHaveBeenCalledTimes(1);
+    expect(onDeleteMember).toHaveBeenCalledWith('Taylor Reed', []);
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog', {
+    name: 'Bu işçini silmək istədiyinizə əminsiniz?',
+  })).not.toBeInTheDocument());
+});
+
+test('selects and assigns member tasks individually or all at once before deletion', async () => {
+  const tasks = Array.from({ length: 5 }, (_, index) => ({
+    id: index + 1,
+    title: `Task ${index + 1}`,
+    user_id: 7,
+    user: { id: 7, name: 'Taylor Reed' },
+    status: 'todo',
+  }));
+  const members = [
+    { id: 7, firstName: 'Taylor', lastName: 'Reed', position: 'Designer' },
+    { id: 8, firstName: 'Kazim', lastName: 'Aliyev', position: 'Developer' },
+    { id: 9, firstName: 'Murad', lastName: 'Huseynov', position: 'QA' },
+    { id: 10, firstName: 'Inactive', lastName: 'Member', active: false },
+  ];
+  const onDeleteMember = jest.fn(() => true);
+  render(
+    <Team
+      person="Taylor Reed"
+      currentUser={{ id: 1, name: 'Team Lead', role: 'team_lead' }}
+      members={members}
+      tasks={tasks}
+      canManageMember
+      onDeleteMember={onDeleteMember}
+    />
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'More options for Taylor Reed' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+  const dialog = screen.getByRole('dialog', { name: 'Bu işçini silmək istədiyinizə əminsiniz?' });
+  const selectAll = within(dialog).getByRole('checkbox', { name: 'Hamısını seç' });
+  expect(within(dialog).queryByRole('option', { name: /Taylor Reed/ })).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole('option', { name: /Inactive Member/ })).not.toBeInTheDocument();
+  expect(within(dialog).queryByText('0 seçilib')).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole('combobox', { name: 'İşçi seçin' })).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: 'Təyin et' })).not.toBeInTheDocument();
+  const taskAssigneeSelect = (taskId) => within(dialog).getByRole('combobox', {
+    name: `Tapşırığı kimə təyin et: Task ${taskId}`,
+  });
+  expect(taskAssigneeSelect(1)).toHaveValue('1');
+  expect(within(taskAssigneeSelect(1)).queryByRole('option', { name: /Taylor Reed|Inactive Member/ })).not.toBeInTheDocument();
+
+  fireEvent.click(selectAll);
+  expect(within(dialog).getByText('5 seçilib')).toBeInTheDocument();
+  expect(within(dialog).getByRole('combobox', { name: 'İşçi seçin' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Təyin et' })).toBeInTheDocument();
+  fireEvent.click(selectAll);
+  expect(within(dialog).queryByText('0 seçilib')).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole('combobox', { name: 'İşçi seçin' })).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: 'Təyin et' })).not.toBeInTheDocument();
+  fireEvent.click(selectAll);
+  fireEvent.change(within(dialog).getByRole('combobox', { name: 'İşçi seçin' }), {
+    target: { value: '8' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Təyin et' }));
+  expect([1, 2, 3, 4, 5].map((taskId) => taskAssigneeSelect(taskId).value))
+    .toEqual(['8', '8', '8', '8', '8']);
+
+  fireEvent.change(taskAssigneeSelect(1), { target: { value: '9' } });
+  fireEvent.change(taskAssigneeSelect(2), { target: { value: '1' } });
+  expect(within(dialog).queryByRole('combobox', { name: 'İşçi seçin' })).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: 'Təyin et' })).not.toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Tapşırığı seç: Task 3' }));
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Tapşırığı seç: Task 4' }));
+  expect(within(dialog).getByText('2 seçilib')).toBeInTheDocument();
+  expect(within(dialog).queryByRole('combobox', { name: 'İşçi seçin' })).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: 'Təyin et' })).not.toBeInTheDocument();
+  fireEvent.click(selectAll);
+  expect(within(dialog).getByText('5 seçilib')).toBeInTheDocument();
+  fireEvent.change(within(dialog).getByRole('combobox', { name: 'İşçi seçin' }), {
+    target: { value: '9' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Təyin et' }));
+
+  expect([1, 2, 3, 4, 5].map((taskId) => taskAssigneeSelect(taskId).value))
+    .toEqual(['9', '9', '9', '9', '9']);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Sil' }));
+
+  await waitFor(() => expect(onDeleteMember).toHaveBeenCalledWith('Taylor Reed', [
+    { task_id: 1, new_user_id: 9 },
+    { task_id: 2, new_user_id: 9 },
+    { task_id: 3, new_user_id: 9 },
+    { task_id: 4, new_user_id: 9 },
+    { task_id: 5, new_user_id: 9 },
+  ]));
+  await waitFor(() => expect(screen.queryByRole('dialog', {
+    name: 'Bu işçini silmək istədiyinizə əminsiniz?',
+  })).not.toBeInTheDocument());
 });
 
 test('hides the member delete menu when the active user is not a Team Lead', () => { // Verifies the member deletion option is role-only.

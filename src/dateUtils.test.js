@@ -1,5 +1,6 @@
 import {
   formatDayFirstDateInput,
+  formatIsoDateAsDayFirst,
   formatBakuDateTime,
   formatDueDate,
   parseDayFirstDate,
@@ -12,6 +13,11 @@ test('limits the entered month to 12 while keeping day/month/year order', () => 
 test('parses day/month/year dates into the API date format', () => {
   expect(parseDayFirstDate('27/12/2026')).toBe('2026-12-27');
   expect(parseDayFirstDate('29/02/2028')).toBe('2028-02-29');
+});
+
+test('formats native ISO dates for the day-first date input', () => {
+  expect(formatIsoDateAsDayFirst('2026-12-17')).toBe('17/12/2026');
+  expect(formatIsoDateAsDayFirst('')).toBe('');
 });
 
 test('rejects invalid day/month/year dates', () => {

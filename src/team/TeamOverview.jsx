@@ -2,11 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getUsers } from '../api'; // Loads the filtered team member list from Laravel.
 import ProfileAvatar from '../dahsboard/ProfileAvatar';
 import Header from '../components/Header'; // Shares the team page heading and header actions.
+import Pagination from '../components/Pagination';
 import { getTaskDisplayDetails } from '../myTasks/taskDisplayDetails';
+import { isTaskOwner, isTeamLeadUser } from '../myTasks/taskPermissions';
 import './teamOverview.css';
 
+const ITEMS_PER_PAGE = 10;
+
 function getMemberName(member) {
-  return [member.firstName, member.lastName].filter(Boolean).join(' ').trim();
+  return String(member?.name || member?.full_name || [
+    member?.firstName || member?.first_name,
+    member?.lastName || member?.last_name,
+  ].filter(Boolean).join(' ')).trim();
 }
 
 function normalizeName(name) {
@@ -14,7 +21,7 @@ function normalizeName(name) {
 }
 
 function normalizeServerMember(member) { // Adapts Laravel user fields to the member-card shape.
-  const [firstName = '', ...lastNameParts] = String(member.name || '').trim().split(/\s+/); // Splits a full name when separate fields are absent.
+  const [firstName = '', ...lastNameParts] = String(member.name || member.full_name || '').trim().split(/\s+/); // Splits a full name when separate fields are absent.
   return { // Preserves API data while normalizing fields used by the UI.
     ...member, // Keeps id, position, and other backend fields.
     firstName: member.first_name || member.firstName || firstName, // Supports both snake_case and UI first-name fields.
@@ -23,9 +30,33 @@ function normalizeServerMember(member) { // Adapts Laravel user fields to the me
   };
 }
 
+function getOwnMember(currentUser, members) {
+  const name = getMemberName(currentUser);
+  if (!name) return null;
+  const normalizedUserName = normalizeName(name);
+  const matchingMember = members.find((member) => (
+    (member.id != null && currentUser.id != null && String(member.id) === String(currentUser.id))
+    || normalizeName(getMemberName(member)) === normalizedUserName
+  ));
+  const [firstName = '', ...lastNameParts] = name.split(/\s+/);
+
+  return normalizeServerMember({
+    ...matchingMember,
+    ...currentUser,
+    id: currentUser.id ?? matchingMember?.id,
+    name,
+    firstName: currentUser.first_name || currentUser.firstName || matchingMember?.firstName || firstName,
+    lastName: currentUser.last_name || currentUser.lastName || matchingMember?.lastName || lastNameParts.join(' '),
+    position: currentUser.position || matchingMember?.position || '',
+    email: currentUser.email || matchingMember?.email || '',
+    profileImage: currentUser.profileImage || currentUser.profile_image || matchingMember?.profileImage || matchingMember?.profile_image || '',
+  });
+}
+
 export default function TeamOverview({
   members = [],
   tasks = [],
+  currentUser,
   error,
   canAddMember = false,
   onAddMember,
@@ -39,10 +70,24 @@ export default function TeamOverview({
   const positionSearchInputRef = useRef(null);
   const [serverMembers, setServerMembers] = useState(null); // Holds the member list returned by the current API query.
   const [filterError, setFilterError] = useState(''); // Shows errors from server-side member filtering.
+  const [currentPage, setCurrentPage] = useState(1);
   const requestId = useRef(0); // Prevents stale member responses from replacing newer results.
+  const isTeamLead = isTeamLeadUser(currentUser);
+  const isPersonalView = Boolean(currentUser) && !isTeamLead;
+  const ownMember = useMemo(
+    () => (isPersonalView ? getOwnMember(currentUser, members) : null),
+    [currentUser, isPersonalView, members]
+  );
+  const sourceMembers = useMemo(
+    () => (isPersonalView ? (ownMember ? [ownMember] : []) : members),
+    [isPersonalView, members, ownMember]
+  );
+  const visibleTasks = isPersonalView
+    ? tasks.filter((task) => isTaskOwner(task, currentUser))
+    : tasks;
   const positions = useMemo(() => {
     const positionCounts = new Map();
-    members.forEach((member) => {
+    sourceMembers.forEach((member) => {
       const position = String(member.position || '').trim();
       if (position) {
         positionCounts.set(position, (positionCounts.get(position) || 0) + 1);
@@ -51,15 +96,29 @@ export default function TeamOverview({
 
     return Array.from(positionCounts, ([position, count]) => ({ position, count }))
       .sort((first, second) => first.position.localeCompare(second.position));
-  }, [members]);
+  }, [sourceMembers]);
   const normalizedPositionSearch = positionSearch.trim().toLowerCase();
   const normalizedMemberSearch = searchTerm.trim().toLowerCase(); // Supports the member-specific empty-state message.
   const matchingPositions = positions.filter(({ position }) => (
     position.toLowerCase().includes(normalizedPositionSearch)
   ));
-  const filteredMembers = serverMembers ?? members; // Renders the backend list without filtering it again in the browser.
+  const filteredMembers = isPersonalView ? sourceMembers : (serverMembers ?? sourceMembers); // Prevents stale server results from exposing teammates after a role change.
+  const totalPages = Math.ceil(filteredMembers.length / ITEMS_PER_PAGE);
+  const activePage = Math.min(currentPage, Math.max(totalPages, 1));
+  const visibleMembers = filteredMembers.slice((activePage - 1) * ITEMS_PER_PAGE, activePage * ITEMS_PER_PAGE);
+
+  useEffect(() => {
+    setCurrentPage((page) => Math.min(page, Math.max(Math.ceil(filteredMembers.length / ITEMS_PER_PAGE), 1)));
+  }, [filteredMembers.length]);
 
   async function loadMembers(search, position) { // Requests team members using the active search and position.
+    if (isPersonalView) {
+      const matchesSearch = !search || normalizeName(getMemberName(ownMember)).includes(normalizeName(search));
+      const matchesPosition = !position || ownMember?.position === position;
+      setServerMembers(ownMember && matchesSearch && matchesPosition ? [ownMember] : []);
+      setFilterError('');
+      return;
+    }
     const currentRequestId = requestId.current + 1; // Creates a unique id for this query.
     requestId.current = currentRequestId; // Marks this query as the newest request.
     try { // Captures endpoint failures for the page alert.
@@ -89,6 +148,7 @@ export default function TeamOverview({
   }
 
   function selectPosition(position) {
+    setCurrentPage(1);
     setSelectedPosition(position);
     setPositionSearch(position);
     setIsFilterOpen(false);
@@ -96,6 +156,7 @@ export default function TeamOverview({
   }
 
   function clearFilters() {
+    setCurrentPage(1);
     setSelectedPosition('');
     setPositionSearch('');
     setSearchTerm('');
@@ -103,11 +164,13 @@ export default function TeamOverview({
   }
 
   function handleMemberSearchChange(value) { // Sends each member search input value to the backend.
+    setCurrentPage(1);
     setSearchTerm(value);
     loadMembers(value, selectedPosition); // Keeps the selected position active during member search.
   }
 
   function getEmptyMessage() {
+    if (isPersonalView) return 'Your profile could not be found.';
     if (normalizedMemberSearch) return `No members match "${searchTerm.trim()}".`;
     if (selectedPosition) return `No members with the ${selectedPosition} position.`;
     if (normalizedPositionSearch) {
@@ -120,12 +183,12 @@ export default function TeamOverview({
     <section className="team-overview" aria-labelledby="team-overview-title">
       <Header
         className={'team-overview-header' /* Retains the existing Team overview layout. */}
-        title={'Team' /* Supplies the existing page title. */}
-        subtitle={'Browse your team members and their work.' /* Preserves the description. */}
+        title={isPersonalView ? 'My Profile' : 'Team' /* Personalizes the employee view without changing the lead page. */}
+        subtitle={isPersonalView ? 'Your profile and task activity.' : 'Browse your team members and their work.' /* Keeps the Team Lead description unchanged. */}
         titleId={'team-overview-title' /* Keeps the section's accessible heading reference. */}
         actions={(
           <div className="team-overview-header-actions">
-            {canAddMember && (
+            {canAddMember && (!currentUser || isTeamLead) && (
               <button className="team-overview-add" type="button" onClick={onAddMember}>
                 <span aria-hidden="true">+</span>
                 Add Member
@@ -136,7 +199,7 @@ export default function TeamOverview({
       />
       {(filterError || error) && <p className="team-profile-error" role="alert">{filterError || error}</p>} {/* Displays API filtering errors before general page errors. */}
 
-      <div className="team-overview-toolbar">
+      {!isPersonalView && <div className="team-overview-toolbar">
         <div className="team-overview-toolbar-actions">
           <div className="team-overview-filter-wrap">
             <button
@@ -250,16 +313,18 @@ export default function TeamOverview({
             onChange={(event) => handleMemberSearchChange(event.target.value) /* Fetches results instead of filtering members in component state. */}
           />
         </label>
-      </div>
+      </div>}
 
       {filteredMembers.length > 0 ? (
         <div className={`team-overview-members team-overview-${viewMode}`}>
-          {filteredMembers.map((member) => {
+          {visibleMembers.map((member) => {
             const name = getMemberName(member);
             const normalizedName = normalizeName(name);
-            const taskCount = tasks.filter((task) => (
-              normalizeName(getTaskDisplayDetails(task).person) === normalizedName
-            )).length;
+            const taskCount = isPersonalView
+              ? visibleTasks.length
+              : visibleTasks.filter((task) => (
+                normalizeName(getTaskDisplayDetails(task).person) === normalizedName
+              )).length;
 
             return (
               <button
@@ -280,6 +345,9 @@ export default function TeamOverview({
                 <span className="team-overview-position" title={member.position || 'Team member'}>
                   {member.position || 'Team member'}
                 </span>
+                {isPersonalView && member.email && (
+                  <span className="team-overview-email" title={member.email}>{member.email}</span>
+                )}
                 <span className="team-overview-member-summary">
                   <span className="team-overview-task-count">
                     {taskCount} {taskCount === 1 ? 'task' : 'tasks'}
@@ -298,6 +366,15 @@ export default function TeamOverview({
         <p className="team-overview-empty" role="status">
           {getEmptyMessage()}
         </p>
+      )}
+      {!isPersonalView && (
+        <Pagination
+          totalItems={filteredMembers.length}
+          itemsPerPage={ITEMS_PER_PAGE}
+          currentPage={activePage}
+          onPageChange={setCurrentPage}
+          itemLabel="members"
+        />
       )}
     </section>
   );

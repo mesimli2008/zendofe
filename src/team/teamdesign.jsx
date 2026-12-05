@@ -66,6 +66,7 @@ export default function TeamDesign({
   isTeamLead, // Grants Team Leads full member-task access.
   canEditMemberTask, // Reuses the task ownership check for card actions.
   position,
+  email,
   tasks = [],
   visibleTasks = tasks,
   canManageMember = false,
@@ -89,6 +90,20 @@ export default function TeamDesign({
   onSaveMemberEdit,
   onDeleteMember,
   isDeleteConfirmOpen,
+  deleteTasks = [],
+  deleteAssignees = [],
+  selectedDeleteTaskIds = [],
+  allDeleteTasksSelected = false,
+  deleteAssignmentUserId = '',
+  deleteMemberError = '',
+  deleteAssignmentValidationError = '',
+  isDeletingMember = false,
+  canConfirmMemberDelete = true,
+  onDeleteAssignmentUserChange,
+  onDeleteTaskAssigneeChange,
+  onToggleAllDeleteTasks,
+  onToggleDeleteTask,
+  onAssignSelectedDeleteTasks,
   onCancelDeleteMember,
   onConfirmDeleteMember,
   onEditTask,
@@ -116,19 +131,22 @@ export default function TeamDesign({
 }) {
   const [openFilterSection, setOpenFilterSection] = useState(null); // Tracks the one expanded filter section.
   const canEditTask = Boolean(editingTask && canEditMemberTask(editingTask)); // Applies the shared id-or-name ownership check to modal access.
+  const selectedDeleteTaskIdSet = new Set(selectedDeleteTaskIds);
 
   return (
     <section className="team-page" aria-labelledby="team-page-title">
-      <button
-        className="team-back-button"
-        type="button"
-        onClick={onBackToTeam}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m15 18-6-6 6-6M9 12h11" />
-        </svg>
-        Back to Team
-      </button>
+      {onBackToTeam && (
+        <button
+          className="team-back-button"
+          type="button"
+          onClick={onBackToTeam}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m15 18-6-6 6-6M9 12h11" />
+          </svg>
+          Back to Team
+        </button>
+      )}
       <Header
         className={'team-page-heading' /* Retains the member detail header layout. */}
         leadingContent={(
@@ -140,7 +158,9 @@ export default function TeamDesign({
           />
         )}
         title={person /* Supplies the selected member's name. */}
-        subtitle={position || 'Team member' /* Preserves the existing position fallback. */}
+        subtitle={!isTeamLead && email
+          ? <>{position || 'Team member'}<span className="team-profile-email">{email}</span></>
+          : position || 'Team member' /* Preserves the existing position fallback. */}
         titleId={'team-page-title' /* Keeps the section's accessible heading reference. */}
         titleClassName={'team-member-intro' /* Retains the member intro styles. */}
         actions={(
@@ -611,28 +631,121 @@ export default function TeamDesign({
       {isDeleteConfirmOpen && (
         <div className="team-filter-backdrop">
           <section
-            className="team-member-delete-modal"
+            className={`team-member-delete-modal${deleteTasks.length === 0 ? ' is-simple' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="team-member-delete-title"
           >
             <h2 id="team-member-delete-title">
-              Are you sure you want to delete this member?
+              Bu işçini silmək istədiyinizə əminsiniz?
             </h2>
+            {deleteTasks.length > 0 ? (
+              <>
+                <p className="team-member-delete-description">
+                  Tapşırıqları aktiv işçilərə yenidən təyin edin.
+                </p>
+                <div className={`team-member-delete-toolbar${allDeleteTasksSelected ? ' has-selection' : ''}`}>
+                  <label className="team-member-delete-select-all">
+                    <input
+                      type="checkbox"
+                      aria-label="Hamısını seç"
+                      checked={allDeleteTasksSelected}
+                      onChange={onToggleAllDeleteTasks}
+                    />
+                    <span>Hamısını seç</span>
+                    {selectedDeleteTaskIds.length > 0 && (
+                      <span className="team-member-delete-selection-count" aria-live="polite">
+                        {selectedDeleteTaskIds.length} seçilib
+                      </span>
+                    )}
+                  </label>
+                  {allDeleteTasksSelected && (
+                    <>
+                      <select
+                        aria-label="İşçi seçin"
+                        value={deleteAssignmentUserId}
+                        onChange={(event) => onDeleteAssignmentUserChange(event.target.value)}
+                      >
+                        {deleteAssignees.length === 0 && <option value="">Aktiv işçi yoxdur</option>}
+                        {deleteAssignees.map((assignee) => (
+                          <option key={assignee.id} value={assignee.id}>
+                            {assignee.name}{assignee.position ? ` — ${assignee.position}` : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="team-delete-assign-button"
+                        disabled={!deleteAssignmentUserId}
+                        onClick={onAssignSelectedDeleteTasks}
+                      >
+                        Təyin et
+                      </button>
+                    </>
+                  )}
+                </div>
+                <div
+                  className="team-member-delete-task-list"
+                  role="group"
+                  aria-label={`${person} tapşırıqları`}
+                >
+                  <ul>
+                    {deleteTasks.map((task) => (
+                      <li key={task.id}>
+                        <label className="team-member-delete-task-choice">
+                          <input
+                            type="checkbox"
+                            aria-label={`Tapşırığı seç: ${task.title}`}
+                            checked={selectedDeleteTaskIdSet.has(task.id)}
+                            onChange={() => onToggleDeleteTask(task.id)}
+                          />
+                          <span className="team-member-delete-task-title">{task.title}</span>
+                        </label>
+                        <select
+                          className="team-member-delete-task-assignee"
+                          aria-label={`Tapşırığı kimə təyin et: ${task.title}`}
+                          value={task.reassignToId}
+                          onChange={(event) => onDeleteTaskAssigneeChange(task.id, event.target.value)}
+                        >
+                          {deleteAssignees.length === 0 && <option value="">Aktiv işçi yoxdur</option>}
+                          {deleteAssignees.map((assignee) => (
+                            <option key={assignee.id} value={assignee.id}>
+                              {assignee.name}
+                            </option>
+                          ))}
+                        </select>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                {deleteAssignmentValidationError && (
+                  <p className="team-member-delete-error" role="alert">
+                    {deleteAssignmentValidationError}
+                  </p>
+                )}
+                {deleteMemberError && (
+                  <p className="team-member-delete-error" role="alert">
+                    {deleteMemberError}
+                  </p>
+                )}
+              </>
+              ) : null}
             <div className="team-filter-actions">
               <button
                 type="button"
                 className="team-filter-reset"
+                disabled={isDeletingMember}
                 onClick={onCancelDeleteMember}
               >
-                Cancel
+                {deleteTasks.length === 0 ? 'Cancel' : 'Ləğv et'}
               </button>
               <button
                 type="button"
                 className="team-member-delete-confirm"
+                disabled={!canConfirmMemberDelete}
                 onClick={onConfirmDeleteMember}
               >
-                Delete
+                {isDeletingMember ? 'Silinir...' : 'Sil'}
               </button>
             </div>
           </section>

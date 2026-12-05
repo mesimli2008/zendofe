@@ -204,6 +204,7 @@ function Projects({
     }
   });
   const projectId = projects[0]?.id;
+  const boardTaskSource = searchTerm.trim() ? boardTasks ?? [] : tasks;
 
   function handleSearchTermChange(nextSearchTerm) { // Updates the input while clearing stale Board results.
     setSearchTerm(nextSearchTerm); // Keeps the header input and Activity filter in sync.
@@ -349,8 +350,11 @@ function Projects({
   }
 
   function getColumnTasks(status) {
-    const boardTaskSource = searchTerm.trim() ? boardTasks ?? [] : tasks; // Uses backend results only while Board search is active.
-    return boardTaskSource.filter((task) => getTaskStatus(task) === status); // Keeps status grouping while leaving text search to the API.
+    return boardTaskSource.filter((task) => getTaskStatus(task) === status); // Shows every task that matches the current Board search.
+  }
+
+  function getColumnTaskCount(status) {
+    return boardTaskSource.filter((task) => getTaskStatus(task) === status).length;
   }
 
   const openEditModal = useCallback((task) => {
@@ -611,6 +615,7 @@ function Projects({
       getPriorityClass={getPriorityClass}
       formatDeadline={formatDeadline}
       getColumnTasks={getColumnTasks}
+      getColumnTaskCount={getColumnTaskCount}
       handleTaskDragStart={handleTaskDragStart}
       handleColumnDragOver={handleColumnDragOver}
       handleColumnDrop={handleColumnDrop}

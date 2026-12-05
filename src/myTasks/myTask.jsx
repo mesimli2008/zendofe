@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'; // Adds a request token to prevent stale filter responses.
 import { getTasks } from '../api'; // Loads task rows using the selected backend filters.
 import MyTasksDesign from './myTaskdesign';
+import { isTaskOwner, isTeamLeadUser } from './taskPermissions';
 import './myTask.css';
 
 function isTaskCompleted(task) {
@@ -73,9 +74,13 @@ export default function MyTasks({
     const requestId = filterRequestId.current + 1; // Creates a unique id for this request.
     filterRequestId.current = requestId; // Marks this request as the latest one.
     try { // Handles API failures so the page can show a visible error.
-      const results = await getTasks(filters); // Retrieves filtered rows directly from Laravel.
+      const isPersonalUser = currentUser && !isTeamLeadUser(currentUser);
+      const requestFilters = isPersonalUser && currentUser.id != null
+        ? { ...filters, user_id: currentUser.id }
+        : filters;
+      const results = await getTasks(requestFilters); // Retrieves filtered rows directly from Laravel.
       if (requestId !== filterRequestId.current) return; // Ignores a response superseded by a newer request.
-      setServerTasks(results); // Replaces table rows with the backend response.
+      setServerTasks(isPersonalUser ? results.filter((task) => isTaskOwner(task, currentUser)) : results); // Keeps employee filter results scoped to their own tasks.
       setFilterError(''); // Clears any prior filter request error after success.
     } catch (requestError) { // Preserves the existing list and surfaces the failed request.
       if (requestId === filterRequestId.current) setFilterError(requestError.message || 'Tapşırıqları yükləmək mümkün olmadı.'); // Reports the latest request failure.
