@@ -182,17 +182,64 @@ return (
             align-self: stretch !important;
             height: auto !important;
             min-height: fit-content !important;
-            max-height: 420px !important;
-            overflow-x: hidden !important;
-            overflow-y: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+          }
+
+          .projects-page .project-column-tasks {
+            max-height: 260px;
+            overflow-x: hidden;
+            overflow-y: auto;
+            padding-right: 4px;
             overscroll-behavior: contain;
           }
 
-          .projects-page .project-column > .project-task {
+          .projects-page .project-column-tasks > .project-task {
             touch-action: auto;
             user-select: none;
             -webkit-user-select: none;
           }
+        }
+
+        @media (min-width: 1024px) {
+          .projects-page .project-column-tasks {
+            max-height: none;
+            overflow: visible;
+            padding-right: 0;
+          }
+        }
+
+        .projects-page .project-column-tasks > .project-task {
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          gap: 15px;
+          min-height: 142px;
+          margin-bottom: 12px;
+          padding: 20px;
+          overflow: hidden;
+          border: 1px solid rgba(255, 255, 255, 0.9);
+          border-radius: 16px;
+          background:
+            radial-gradient(ellipse at top right, rgba(219, 234, 254, 0.58), transparent 58%),
+            linear-gradient(145deg, #fff 0%, #fbfcff 62%, #f7f8ff 100%);
+          box-shadow: 0 7px 20px rgba(31, 41, 55, 0.07), 0 1px 3px rgba(31, 41, 55, 0.05);
+          cursor: grab;
+          transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+        }
+
+        .projects-page .project-column-tasks > .project-task-static {
+          cursor: default;
+        }
+
+        .projects-page .project-column-tasks > .project-task:hover {
+          transform: translateY(-2px);
+          border-color: #dbe5f4;
+          box-shadow: 0 12px 26px rgba(31, 41, 55, 0.11), 0 2px 5px rgba(31, 41, 55, 0.05);
+        }
+
+        .projects-page .project-column-tasks > .project-task.project-task-draggable:active {
+          cursor: grabbing;
         }
       `}</style>
       <Header
@@ -291,63 +338,65 @@ return (
                     <span>{column.title}</span>
                     <span className="project-column-count">{getColumnTaskCount(column.status)}</span>
                   </p>
-                  {getColumnTasks(column.status).map((task) => {
-                    const index = tasks.indexOf(task);
-                    const canDragTask = isDesktopBoard && (isTeamLead || isTaskOwner(task, currentUser)); // Allows only desktop leads and owners to drag cards.
-                    const priority = getTaskPriority(task);
+                  <div className="project-column-tasks">
+                    {getColumnTasks(column.status).map((task) => {
+                      const index = tasks.indexOf(task);
+                      const canDragTask = isDesktopBoard && (isTeamLead || isTaskOwner(task, currentUser)); // Allows only desktop leads and owners to drag cards.
+                      const priority = getTaskPriority(task);
 
-                    return (
-                      <div
-                        className={`project-task${canDragTask ? ' project-task-draggable' : ' project-task-static'}`} // Uses the correct card cursor for its permission.
-                        key={getTaskId(task, index)}
-                        draggable={canDragTask} // Blocks dragging cards the active user cannot move.
-                        onDragStart={canDragTask ? (event) => handleTaskDragStart(event, task, index) : undefined} // Omits drag start for unauthorized cards.
-                      >
-                        <button
-                          className="project-task-main"
-                          type="button"
-                          onClick={() => openEditModal(task)}
-                          aria-label={`View details for ${task.title}`}
+                      return (
+                        <div
+                          className={`project-task${canDragTask ? ' project-task-draggable' : ' project-task-static'}`} // Uses the correct card cursor for its permission.
+                          key={getTaskId(task, index)}
+                          draggable={canDragTask} // Blocks dragging cards for unauthorized users or on mobile.
+                          onDragStart={canDragTask ? (event) => handleTaskDragStart(event, task, index) : undefined} // Omits drag start for unauthorized cards or on mobile.
                         >
-                          <span className="project-task-meta">
-                            <span className="project-task-deadline">
-                              <span aria-hidden="true">▦</span> {formatDeadline(task.due_date)}
+                          <button
+                            className="project-task-main"
+                            type="button"
+                            onClick={() => openEditModal(task)}
+                            aria-label={`View details for ${task.title}`}
+                          >
+                            <span className="project-task-meta">
+                              <span className="project-task-deadline">
+                                <span aria-hidden="true">▦</span> {formatDeadline(task.due_date)}
+                              </span>
+                              <span className={`project-task-priority priority-${getPriorityClass(priority)}`}>
+                                {priority.toUpperCase()}
+                              </span>
                             </span>
-                            <span className={`project-task-priority priority-${getPriorityClass(priority)}`}>
-                              {priority.toUpperCase()}
-                            </span>
-                          </span>
-                          <span className="project-task-title">{task.title}</span>
-                        </button>
-                        <div className="project-task-actions">
-                          {isTeamLead && ( // Renders the board delete icon only for Team Leads.
+                            <span className="project-task-title">{task.title}</span>
+                          </button>
+                          <div className="project-task-actions">
+                            {isTeamLead && ( // Renders the board delete icon only for Team Leads.
+                              <button
+                                className="project-task-action"
+                                type="button"
+                                aria-label={`Delete ${task.title}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  onDeleteTask?.(task);
+                                }}
+                              >
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
+                              </button>
+                            )}
                             <button
                               className="project-task-action"
                               type="button"
-                              aria-label={`Delete ${task.title}`}
+                              aria-label={`Edit ${task.title}`}
                               onClick={(event) => {
                                 event.stopPropagation();
-                                onDeleteTask?.(task);
+                                openEditModal(task);
                               }}
                             >
-                              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
+                              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.5-.8 4.3 4.3-.8L19.7 7.8a2.1 2.1 0 0 0-3-3L4 16.5Z"/><path d="m14.8 6.7 3 3"/></svg>
                             </button>
-                          )}
-                          <button
-                            className="project-task-action"
-                            type="button"
-                            aria-label={`Edit ${task.title}`}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              openEditModal(task);
-                            }}
-                          >
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.5-.8 4.3 4.3-.8L19.7 7.8a2.1 2.1 0 0 0-3-3L4 16.5Z"/><path d="m14.8 6.7 3 3"/></svg>
-                          </button>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               ))}
             </div>
