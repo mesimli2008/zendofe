@@ -3,6 +3,27 @@ import { GeneratedAvatar as SharedGeneratedAvatar } from '../dahsboard/ProfileAv
 import Header from '../components/Header'; // Shares the team member heading structure.
 import { formatBakuDateTimeSlash } from '../dateUtils';
 import { getTaskCreatorName } from '../myTasks/taskDisplayDetails';
+import { isTeamLeadUser } from '../myTasks/taskPermissions';
+
+function readStoredCurrentUser() {
+  for (const storageName of ['sessionStorage', 'localStorage']) {
+    let storage;
+    try {
+      storage = window[storageName];
+    } catch {
+      continue;
+    }
+    for (const key of ['zendoUser', 'user']) {
+      try {
+        const user = JSON.parse(storage.getItem(key) || 'null');
+        if (user && typeof user === 'object' && !Array.isArray(user)) return user;
+      } catch {
+        // Try the next supported auth key or storage area.
+      }
+    }
+  }
+  return null;
+}
 
 const taskDetailLabelStyle = { fontSize: '13px', marginBottom: '6px' };
 const taskDetailValueStyle = {
@@ -76,6 +97,7 @@ export default function TeamDesign({
   person,
   email,
   memberId,
+  currentUser: authenticatedUser,
   isTeamLead, // Grants Team Leads full member-task access.
   canEditMemberTask, // Reuses the task ownership check for card actions.
   position,
@@ -141,18 +163,15 @@ export default function TeamDesign({
   onApplyFilters,
 }) {
   const [openFilterSection, setOpenFilterSection] = useState(null); // Tracks the one expanded filter section.
-  let currentUser = null;
-  try {
-    currentUser = JSON.parse(sessionStorage.getItem('zendoUser') || sessionStorage.getItem('user') || 'null');
-  } catch {
-    currentUser = null;
-  }
-  const hasComparableIds = memberId != null && currentUser?.id != null;
+  const currentUser = authenticatedUser || readStoredCurrentUser();
+  const isCurrentUserTeamLead = Boolean(isTeamLead || isTeamLeadUser(currentUser));
+  const hasComparableIds = memberId != null && String(memberId) !== ''
+    && currentUser?.id != null && String(currentUser.id) !== '';
   const isOwnMember = Boolean(currentUser && (hasComparableIds
     ? String(memberId) === String(currentUser.id)
-    : email && currentUser.email
-      ? email.trim().toLowerCase() === String(currentUser.email).trim().toLowerCase()
-      : person?.trim().toLowerCase() === String(currentUser.name || '').trim().toLowerCase()));
+    : person?.trim().toLowerCase() === String(currentUser.name || '').trim().toLowerCase()
+      || (email && currentUser.email && email.trim().toLowerCase() === String(currentUser.email).trim().toLowerCase())));
+  const canDeleteMember = Boolean(currentUser && isCurrentUserTeamLead && !isOwnMember);
   const canEditTask = Boolean(editingTask && canEditMemberTask(editingTask)); // Applies the shared id-or-name ownership check to modal access.
   const selectedDeleteTaskIdSet = new Set(selectedDeleteTaskIds);
 
@@ -294,7 +313,7 @@ export default function TeamDesign({
                 New Project
               </button>
             )}
-            {isTeamLead && ( // Gives Team Leads member options while preventing self-deletion.
+            {isCurrentUserTeamLead && ( // Gives Team Leads member options while preventing self-deletion.
               <div className="team-member-menu-container">
                 <button
                   className="team-member-menu-button"
@@ -319,7 +338,7 @@ export default function TeamDesign({
                       </svg>
                       Edit member
                     </button>
-                    {!isOwnMember && <button type="button" role="menuitem" onClick={onDeleteMember}>
+                    {canDeleteMember && <button type="button" role="menuitem" onClick={onDeleteMember}>
                       <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M4 7h16M9 7V4h6v3m-9 0 1 14h10l1-14M10 11v6m4-6v6" />
                       </svg>

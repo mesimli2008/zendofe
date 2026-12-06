@@ -518,16 +518,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
         previousNotice.style.opacity = '';
       }
       setNewPersonNotice('İşçiyə parol təyin etmə linki Gmail-ə göndərildi');
-      newPersonNoticeTimers.current = [
-        window.setTimeout(() => {
-          const notice = document.querySelector('.new-person-success-notice');
-          if (!notice) return;
-          notice.classList.add('transition-opacity', 'duration-500', 'opacity-0');
-          notice.style.transition = 'opacity 500ms';
-          notice.style.opacity = '0';
-        }, 2000),
-        window.setTimeout(() => setNewPersonNotice(''), 2500),
-      ];
+      newPersonNoticeTimers.current = [window.setTimeout(() => setNewPersonNotice(''), 4000)];
     } catch (personError) {
       setNewPersonError(personError.message || 'Üzvü əlavə etmək mümkün olmadı.');
     } finally {
@@ -607,6 +598,11 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     ));
     if (!member?.id) {
       setTeamProfileError('Üzvün server ID-si tapılmadı; silmək mümkün olmadı.');
+      return false;
+    }
+
+    if (user?.id != null && String(member.id) === String(user.id)) {
+      setTeamProfileError('You cannot delete your own account.');
       return false;
     }
 

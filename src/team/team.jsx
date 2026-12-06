@@ -632,6 +632,8 @@ export default function Team({
   return (
     <TeamDesign
       person={profilePerson}
+      memberId={memberId}
+      currentUser={currentUser}
       isTeamLead={isTeamLead} // Passes the Team Lead permission to the task UI.
       canEditMemberTask={canEditMemberTask} // Shares task ownership checks with each task card.
       position={member?.position || ''}
