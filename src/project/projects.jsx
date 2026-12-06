@@ -2,7 +2,7 @@ import './projects.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ProjectDesign from './projectdizayn';
 import { getTaskDisplayDetails } from '../myTasks/taskDisplayDetails';
-import { isTaskOwner } from '../myTasks/taskPermissions';
+import { isTaskOwner, isTeamLeadUser } from '../myTasks/taskPermissions';
 import PeoplePicker from '../myTasks/PeoplePicker';
 import { getTodayDateInputValue, isDateBeforeToday } from '../dateUtils';
 import { getProjectActivities, getTasks } from '../api'; // Loads all project tasks and their activity history.
@@ -149,7 +149,7 @@ function Projects({
   profileImage,
   profileName = 'Esther Howard',
 }) {
-  const isTeamLead = currentUser?.position?.toLowerCase().trim() === 'team lead'; // Derives the active user's Team Lead role.
+  const isTeamLead = isTeamLeadUser(currentUser); // Uses the shared Team Lead permission rule.
   const [searchTerm, setSearchTerm] = useState('');
   const [boardTasks, setBoardTasks] = useState(null); // Holds only the backend results for the current Board search.
   const [boardSearchLoading, setBoardSearchLoading] = useState(false); // Tracks the debounced Board search request.
@@ -292,6 +292,14 @@ function Projects({
       if (requestId !== activityRequestId.current) return;
       setProjectActivities(records
         .filter((activity) => activity && typeof activity === 'object')
+        .filter((activity) => {
+          if (isTeamLeadUser(currentUser)) return true;
+          const taskId = activity.task_id ?? activity.taskId ?? activity.task?.id;
+          const task = activity.task ?? activityTasksRef.current.find((candidate) => (
+            taskId != null && String(candidate.id) === String(taskId)
+          ));
+          return task ? isTaskOwner(task, currentUser) : false;
+        })
         .map((activity, index) => normalizeActivity(activity, index, activityTasksRef.current))); // Uses all team tasks without filtering by current user.
     } catch (loadError) {
       if (requestId !== activityRequestId.current) return;
@@ -300,7 +308,7 @@ function Projects({
     } finally {
       if (requestId === activityRequestId.current) setActivityLoading(false);
     }
-  }, [projectId]); // Keeps activity requests scoped to project changes only.
+  }, [projectId, currentUser]); // Keeps activity requests scoped to project and active user.
 
   useEffect(() => { // Loads activity history whenever the project page receives its project.
     if (projectId != null) { // Waits until the active project is known.

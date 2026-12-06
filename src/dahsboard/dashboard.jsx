@@ -351,10 +351,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
         (person) => getPersonName(person).toLowerCase() === selectedPerson?.toLowerCase()
       );
       const isTeamLead = isTeamLeadUser(user);
-      const taskOwner = isTeamLead ? selectedUser : (user?.id != null ? user : selectedUser);
-      const taskOwnerId = isTeamLead
-        ? selectedUser?.id ?? null
-        : user?.id ?? selectedUser?.id ?? null;
+      const taskOwner = selectedUser;
+      const taskOwnerId = selectedUser?.id ?? null;
       if (!isTeamLead && taskOwnerId == null) {
         setNewTaskError('Aktiv istifadəçinin ID-si tapılmadı; şəxsi tapşırıq yaratmaq mümkün olmadı.');
         return;

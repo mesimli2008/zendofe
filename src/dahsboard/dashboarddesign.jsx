@@ -8,7 +8,8 @@ import ProfileAvatar from './ProfileAvatar';
 import Header from '../components/Header'; // Shares the page header shell and common profile controls.
 import Sidebar from '../sidebar/sidebar';
 import { TEAM_POSITIONS } from '../sidebar/constants';
-import { isTeamLeadUser } from '../myTasks/taskPermissions'; // Reuses the role check for all manager-only controls.
+import { isTeamLeadUser } from '../myTasks/taskPermissions'; // Reuses the role check for manager-only controls.
+import { getUsers } from '../api';
 import { API_BASE_URL } from '../apiConfig';
 import { getAuthHeaders } from '../api';
 import {
@@ -255,11 +256,11 @@ export default function DashboardDesign({
       setNewProjectFieldErrors({ name: false, deadline: false }); // Removes previous project validation.
     }
   }, [isNewProjectModalOpen]); // Runs only when the project modal visibility changes.
-  function openNewTaskModal({ status = 'todo', projectId = '', person = '', personLocked = false } = {}) { // Opens the shared task modal with optional board context.
-    setIsNewTaskPersonLocked(personLocked || !isTeamLead); // Keeps ordinary employees' tasks assigned to their own account.
+  function openNewTaskModal({ status = 'todo', projectId = '', person = '' } = {}) { // Opens the shared task modal with optional board context.
+    setIsNewTaskPersonLocked(false); // Keeps the assignee dropdown editable for every role.
     setNewTaskTitle(''); // Clears the previous task title.
     setNewTaskProjectId(projectId == null ? '' : String(projectId)); // Preselects a board project or awaits a selection.
-    setNewTaskPeople(isTeamLead ? person : profileName); // Keeps Team Lead choice behavior and defaults employees to themselves.
+    setNewTaskPeople(person || profileName); // Starts with the provided person or current profile.
     setNewTaskPriority('Medium'); // Restores the existing default priority.
     setNewTaskStatus(status); // Uses the selected board column or the default status.
     setNewTaskDate(''); // Clears the previous due date.
@@ -308,11 +309,26 @@ export default function DashboardDesign({
     handleCreatePerson(event); // Submits the complete form through the existing handler.
   }
   const [isNewTaskPersonLocked, setIsNewTaskPersonLocked] = useState(false);
+  const [newTaskPeopleOptions, setNewTaskPeopleOptions] = useState(availablePeople || []);
+  useEffect(() => {
+    setNewTaskPeopleOptions(availablePeople || []);
+  }, [availablePeople]);
+  useEffect(() => {
+    if (!isNewTaskModalOpen || (teamMembers || []).length) return undefined;
+    const controller = new AbortController();
+    getUsers({ signal: controller.signal })
+      .then((users) => {
+        const names = users.map((person) => person.name || [person.first_name, person.last_name].filter(Boolean).join(' ')).filter(Boolean);
+        setNewTaskPeopleOptions((current) => [...new Set([...names, ...current])]);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [isNewTaskModalOpen, teamMembers]);
   const peoplePicker = (
     <PeoplePicker
       id="new-task-people"
       value={newTaskPeople}
-      people={availablePeople}
+      people={newTaskPeopleOptions}
       readOnly={isNewTaskPersonLocked}
       onChange={(people) => {
         setNewTaskPeople(people);
@@ -696,7 +712,7 @@ export default function DashboardDesign({
               onUpdateMember={handleTeamMemberUpdate}
               onEditTask={handleEditTask}
               onDeleteTask={handleDeleteTask}
-              onNewTask={() => openNewTaskModal({ person: selectedTeamPerson, personLocked: true }) /* Prefills and locks the member assignee. */}
+              onNewTask={() => openNewTaskModal({ person: selectedTeamPerson }) /* Prefills the member assignee. */}
               onNewProject={openNewProjectModal}
             />
           ) : (
