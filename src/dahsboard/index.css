@@ -40,8 +40,7 @@ body {
 
 .new-project-modal {
     width: min(100%, 620px);
-    max-height: calc(100vh - 40px);
-    overflow-y: auto;
+    overflow: visible;
 }
 
 .task-date-time-fields {
@@ -205,7 +204,7 @@ body {
     position: absolute;
     top: calc(100% + 6px);
     right: 0;
-    z-index: 20;
+    z-index: 100;
     width: min(280px, calc(100vw - 48px));
     padding: 12px;
     border: 1px solid #dfe1e8;

@@ -493,8 +493,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       position, // Submits the validated non-empty position.
       role: position.toLowerCase() === 'team lead' ? 'team_lead' : 'employee',
     };
-    const name = `${firstName} ${lastName}`;
-    if (availablePeople.some((person) => person.toLowerCase() === name.toLowerCase())) {
+    if (customPeople.some((person) => String(person.email || '').trim().toLowerCase() === email.toLowerCase())) {
       setNewPersonError('This person is already in the list.');
       return;
     }
