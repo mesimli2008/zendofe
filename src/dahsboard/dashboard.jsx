@@ -125,11 +125,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const [newPersonPosition, setNewPersonPosition] = useState('');
   const [newPersonError, setNewPersonError] = useState('');
   const [newPersonNotice, setNewPersonNotice] = useState('');
-  useEffect(() => {
-    if (!newPersonNotice) return undefined;
-    const timeoutId = window.setTimeout(() => setNewPersonNotice(''), 4000);
-    return () => window.clearTimeout(timeoutId);
-  }, [newPersonNotice]);
+  const newPersonNoticeTimers = useRef([]);
+  useEffect(() => () => newPersonNoticeTimers.current.forEach((timeoutId) => window.clearTimeout(timeoutId)), []);
   const [teamProfileError, setTeamProfileError] = useState('');
   useEffect(() => {
     const now = new Date();
@@ -514,7 +511,23 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       userMutationVersion.current += 1;
       setCustomPeople((currentPeople) => [...currentPeople, savedPerson]);
       closeNewPersonModal();
+      newPersonNoticeTimers.current.forEach((timeoutId) => window.clearTimeout(timeoutId));      const previousNotice = document.querySelector('.new-person-success-notice');
+      if (previousNotice) {
+        previousNotice.classList.remove('transition-opacity', 'duration-500', 'opacity-0');
+        previousNotice.style.transition = '';
+        previousNotice.style.opacity = '';
+      }
       setNewPersonNotice('İşçiyə parol təyin etmə linki Gmail-ə göndərildi');
+      newPersonNoticeTimers.current = [
+        window.setTimeout(() => {
+          const notice = document.querySelector('.new-person-success-notice');
+          if (!notice) return;
+          notice.classList.add('transition-opacity', 'duration-500', 'opacity-0');
+          notice.style.transition = 'opacity 500ms';
+          notice.style.opacity = '0';
+        }, 2000),
+        window.setTimeout(() => setNewPersonNotice(''), 2500),
+      ];
     } catch (personError) {
       setNewPersonError(personError.message || 'Üzvü əlavə etmək mümkün olmadı.');
     } finally {

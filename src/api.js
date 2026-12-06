@@ -1,22 +1,21 @@
 import { API_BASE_URL } from './apiConfig';
 
 function getStoredAuthToken() {
-  const directToken = localStorage.getItem('token') || localStorage.getItem('access_token');
+  const directToken = sessionStorage.getItem('token') || sessionStorage.getItem('access_token');
   if (directToken) return directToken;
 
   for (const storageKey of ['zendoUser', 'user']) {
     try {
-      const storedUser = JSON.parse(localStorage.getItem(storageKey) || 'null');
+      const storedUser = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
       const token = storedUser?.token || storedUser?.access_token;
       if (token) return token;
     } catch {
-      // Ignore malformed cached user data and try the next supported storage key.
+      // Ignore malformed cached user data and try the next supported session key.
     }
   }
 
   return '';
 }
-
 export function getAuthHeaders(token) {
   const authToken = token || getStoredAuthToken();
   return authToken ? { Authorization: `Bearer ${authToken}` } : {};
