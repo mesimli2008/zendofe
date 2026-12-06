@@ -59,6 +59,8 @@ function PersonalPanels({
       if (!dueDate || dueDate > today) return [];
       return [{
         id: task.id ?? task._rowKey ?? `task-${index}`,
+        taskNumber: index + 1,
+        task,
         title: task.title || 'Untitled task',
         label: dueDate < today ? 'Gecikmiş' : 'Bu gün',
         isUnread: task.is_notification_read === false
@@ -145,8 +147,27 @@ function PersonalPanels({
           {reminders.length > 0 ? (
             <ul>
               {reminders.map((reminder) => (
-                <li key={reminder.id}>
-                  <span>{reminder.title}</span>
+              <li
+                key={reminder.id}
+                role={reminder.label === 'Gecikmiş' && onOpenTask ? 'button' : undefined}
+                tabIndex={reminder.label === 'Gecikmiş' && onOpenTask ? 0 : undefined}
+                style={reminder.label === 'Gecikmiş' && onOpenTask ? { cursor: 'pointer' } : undefined}
+                onClick={reminder.label === 'Gecikmiş' && onOpenTask ? () => {
+                  setOpenPanel(null);
+                  onOpenTask(reminder.task);
+                } : undefined}
+                onKeyDown={reminder.label === 'Gecikmiş' && onOpenTask ? (event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setOpenPanel(null);
+                    onOpenTask(reminder.task);
+                  }
+                } : undefined}
+              >
+                <span>
+                  {reminder.label === 'Gecikmiş' && <strong>#{reminder.taskNumber} </strong>}
+                  {reminder.title}
+                </span>
                   <span className={`personal-panel-reminder-label${reminder.label === 'Gecikmiş' ? ' overdue' : ''}`}>
                     {reminder.label}
                   </span>
