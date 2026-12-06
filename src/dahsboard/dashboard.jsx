@@ -125,6 +125,11 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const [newPersonPosition, setNewPersonPosition] = useState('');
   const [newPersonError, setNewPersonError] = useState('');
   const [newPersonNotice, setNewPersonNotice] = useState('');
+  useEffect(() => {
+    if (!newPersonNotice) return undefined;
+    const timeoutId = window.setTimeout(() => setNewPersonNotice(''), 4000);
+    return () => window.clearTimeout(timeoutId);
+  }, [newPersonNotice]);
   const [teamProfileError, setTeamProfileError] = useState('');
   useEffect(() => {
     const now = new Date();

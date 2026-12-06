@@ -9,6 +9,8 @@ export default function SetPasswordPage({ onAuthenticated }) {
   const inviteEmail = inviteParams.get('email') || '';
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false);
   const [error, setError] = useState(
     inviteToken && inviteEmail ? '' : 'Dəvət linki yanlışdır və ya tələb olunan məlumatlar yoxdur.'
   );
@@ -70,26 +72,36 @@ export default function SetPasswordPage({ onAuthenticated }) {
         <h1 id="set-password-title">Set your password</h1>
         <p className="auth-subtitle">Create a password for {inviteEmail || 'your account'}.</p>
         <form className="auth-form" onSubmit={handleSubmit}>
-          <label htmlFor="invite-password">Yeni Parol</label>
-          <input
-            id="invite-password"
-            type="password"
-            autoComplete="new-password"
-            minLength={8}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
-          <label htmlFor="invite-password-confirmation">Parolu Təkrarla</label>
-          <input
-            id="invite-password-confirmation"
-            type="password"
-            autoComplete="new-password"
-            minLength={8}
-            value={passwordConfirmation}
-            onChange={(event) => setPasswordConfirmation(event.target.value)}
-            required
-          />
+          <label htmlFor="invite-password">Password</label>
+          <div className="auth-password-field">
+            <input
+              id="invite-password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              minLength={8}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+            <button type="button" className="auth-password-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'} title={showPassword ? 'Hide password' : 'Show password'}>
+              {showPassword ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.9 10.9 0 0112 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.1-2.3 3.1M6.2 6.2C3.9 7.6 2.8 9.7 2.5 12c1 2.5 4.5 7 9.5 7 1 0 2-.2 2.9-.5" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></svg>}
+            </button>
+          </div>
+          <label htmlFor="invite-password-confirmation">Confirm Password</label>
+          <div className="auth-password-field">
+            <input
+              id="invite-password-confirmation"
+              type={showPasswordConfirmation ? 'text' : 'password'}
+              autoComplete="new-password"
+              minLength={8}
+              value={passwordConfirmation}
+              onChange={(event) => setPasswordConfirmation(event.target.value)}
+              required
+            />
+            <button type="button" className="auth-password-toggle" onClick={() => setShowPasswordConfirmation((visible) => !visible)} aria-label={showPasswordConfirmation ? 'Hide password' : 'Show password'} title={showPasswordConfirmation ? 'Hide password' : 'Show password'}>
+              {showPasswordConfirmation ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.9 10.9 0 0112 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.1-2.3 3.1M6.2 6.2C3.9 7.6 2.8 9.7 2.5 12c1 2.5 4.5 7 9.5 7 1 0 2-.2 2.9-.5" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></svg>}
+            </button>
+          </div>
           {error && <p className="auth-error" role="alert">{error}</p>}
           <button className="auth-submit" type="submit" disabled={submitting || !inviteToken || !inviteEmail}>
             {submitting ? 'Please wait…' : 'Set password'}
