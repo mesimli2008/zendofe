@@ -74,12 +74,13 @@ function TeamAvatar({
 
 export default function TeamDesign({
   person,
+  email,
+  memberId,
   isTeamLead, // Grants Team Leads full member-task access.
   canEditMemberTask, // Reuses the task ownership check for card actions.
   position,
   tasks = [],
   visibleTasks = tasks,
-  canManageMember = false,
   profileImage,
   hasProfilePhotoSlot,
   profileError,
@@ -140,6 +141,18 @@ export default function TeamDesign({
   onApplyFilters,
 }) {
   const [openFilterSection, setOpenFilterSection] = useState(null); // Tracks the one expanded filter section.
+  let currentUser = null;
+  try {
+    currentUser = JSON.parse(sessionStorage.getItem('zendoUser') || sessionStorage.getItem('user') || 'null');
+  } catch {
+    currentUser = null;
+  }
+  const hasComparableIds = memberId != null && currentUser?.id != null;
+  const isOwnMember = Boolean(currentUser && (hasComparableIds
+    ? String(memberId) === String(currentUser.id)
+    : email && currentUser.email
+      ? email.trim().toLowerCase() === String(currentUser.email).trim().toLowerCase()
+      : person?.trim().toLowerCase() === String(currentUser.name || '').trim().toLowerCase()));
   const canEditTask = Boolean(editingTask && canEditMemberTask(editingTask)); // Applies the shared id-or-name ownership check to modal access.
   const selectedDeleteTaskIdSet = new Set(selectedDeleteTaskIds);
 
@@ -281,7 +294,7 @@ export default function TeamDesign({
                 New Project
               </button>
             )}
-            {canManageMember && isTeamLead && ( // Shows member deletion menus only to Team Leads.
+            {isTeamLead && ( // Gives Team Leads member options while preventing self-deletion.
               <div className="team-member-menu-container">
                 <button
                   className="team-member-menu-button"
@@ -306,12 +319,12 @@ export default function TeamDesign({
                       </svg>
                       Edit member
                     </button>
-                    <button type="button" role="menuitem" onClick={onDeleteMember}>
+                    {!isOwnMember && <button type="button" role="menuitem" onClick={onDeleteMember}>
                       <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M4 7h16M9 7V4h6v3m-9 0 1 14h10l1-14M10 11v6m4-6v6" />
                       </svg>
                       Delete
-                    </button>
+                    </button>}
                   </div>
                 )}
               </div>

@@ -43,8 +43,33 @@ export default function AuthPage({ onAuthenticated }) {
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotOtp, setForgotOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [notice, setNotice] = useState('');
   const isSignup = mode === 'signup';
+  const passwordRequirements = [
+    { label: 'At least 8 characters', met: password.length >= 8 },
+    { label: 'At least 1 uppercase letter (A-Z)', met: /[A-Z]/.test(password) },
+    { label: 'At least 1 lowercase letter (a-z)', met: /[a-z]/.test(password) },
+    { label: 'At least 1 number (0-9)', met: /[0-9]/.test(password) },
+  ];
+  const newPasswordRequirements = [
+    { label: 'At least 8 characters', met: newPassword.length >= 8 },
+    { label: 'At least 1 uppercase letter (A-Z)', met: /[A-Z]/.test(newPassword) },
+    { label: 'At least 1 lowercase letter (a-z)', met: /[a-z]/.test(newPassword) },
+    { label: 'At least 1 number (0-9)', met: /[0-9]/.test(newPassword) },
+  ];
+  const renderPasswordRequirements = (requirements) => (
+    <div className="flex flex-col gap-1.5 mt-2.5" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
+      {requirements.map((requirement) => (
+        <div key={requirement.label} className="flex items-center gap-2 text-[13px] font-medium" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap' }}>
+          <span aria-hidden="true" className={requirement.met ? 'w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px] font-bold' : 'w-4 h-4 rounded-full bg-red-600 text-white flex items-center justify-center text-[10px] font-bold'} style={{ width: 16, height: 16, flex: '0 0 16px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: requirement.met ? '#059669' : '#dc2626', color: '#fff', fontSize: 10, fontWeight: 700 }}>
+            {requirement.met ? String.fromCharCode(10003) : String.fromCharCode(10005)}
+          </span>
+          <span className={requirement.met ? 'text-emerald-700 font-semibold' : 'text-red-700 font-medium'} style={{ color: requirement.met ? '#047857' : '#b91c1c', fontWeight: requirement.met ? 600 : 500 }}>{requirement.label}</span>
+        </div>
+      ))}
+    </div>
+  );
 
   useEffect(() => { // Loads the available roles whenever the Sign Up page opens.
     if (!isSignup) return undefined; // Avoids requesting signup data from the login page.
@@ -233,11 +258,12 @@ export default function AuthPage({ onAuthenticated }) {
             {positionsError && <p className="auth-error" role="alert">{positionsError}</p>}
           </>}
           <label htmlFor="auth-password">Password</label>
-          <div className="auth-password-field">
+          <div className="auth-password-field relative">
             <input id="auth-password" type={showPassword ? 'text' : 'password'} autoComplete={isSignup ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} required />
             <button type="button" className="auth-password-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'} title={showPassword ? 'Hide password' : 'Show password'}>
-              {showPassword ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.9 10.9 0 0112 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.1-2.3 3.1M6.2 6.2C3.9 7.6 2.8 9.7 2.5 12c1 2.5 4.5 7 9.5 7 1 0 2-.2 2.9-.5" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></svg>}
+              {showPassword ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.9 10.9 0 0112 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.1-2.3 3.1M6.2 6.2C3.9 7.6 2.8 9.7 2.5 12c1 2.5 4.5 7 9.5 7 1 0 2-.2 2.9-.5" /></svg>}
             </button>
+            {isSignup && renderPasswordRequirements(passwordRequirements)}
           </div>
           {!isSignup && <button type="button" className="auth-forgot" onClick={openForgotPassword}>Forgot password?</button>}
           {error && <p className="auth-error" role="alert">{error}</p>}
@@ -285,7 +311,13 @@ export default function AuthPage({ onAuthenticated }) {
                     required
                   />
                   <label htmlFor="new-password">New password</label>
-                  <input id="new-password" type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
+                  <div className="auth-password-field relative">
+                    <input id="new-password" type={showNewPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
+                    <button type="button" className="auth-password-toggle" onClick={() => setShowNewPassword((visible) => !visible)} aria-label={showNewPassword ? 'Hide password' : 'Show password'} title={showNewPassword ? 'Hide password' : 'Show password'}>
+                      {showNewPassword ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.9 10.9 0 0112 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.1-2.3 3.1M6.2 6.2C3.9 7.6 2.8 9.7 2.5 12c1 2.5 4.5 7 9.5 7 1 0 2-.2 2.9-.5" /></svg>}
+                    </button>
+                  </div>
+                  {renderPasswordRequirements(newPasswordRequirements)}
                 </>
               )}
               {error && <p className="auth-error" role="alert">{error}</p>}
