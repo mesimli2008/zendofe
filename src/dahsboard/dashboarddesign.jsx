@@ -77,7 +77,6 @@ function DayFirstDatePicker({ id, value, onValueChange, minDate, invalid, descri
         className={`task-date-input${invalid ? ' date-invalid' : ''}`}
         required={required}
         value={value}
-        onClick={id === 'new-task-date' ? undefined : openCalendar}
         onChange={(event) => onValueChange(formatDayFirstDateInput(event.target.value))}
         placeholder="dd/mm/yyyy"
         inputMode="numeric"
@@ -91,7 +90,7 @@ function DayFirstDatePicker({ id, value, onValueChange, minDate, invalid, descri
         className="date-picker-trigger"
         type="button"
         aria-label={`Open ${id === 'new-task-date' ? 'task' : 'project'} deadline calendar`}
-        onClick={openCalendar}
+        onClick={() => (isOpen ? setIsOpen(false) : openCalendar())}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1Z" />
