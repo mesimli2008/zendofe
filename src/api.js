@@ -33,9 +33,21 @@ async function request(path, options = {}) {
   });
 
   if (!response.ok) {
-    const requestError = new Error(`Sorğu uğursuz oldu (${response.status}).`); // Retains the HTTP status for permission-specific UI handling.
-    requestError.status = response.status; // Exposes the status code to callers.
-    throw requestError; // Preserves the existing explicit request failure.
+    let payload = {};
+    try {
+      payload = await response.json();
+    } catch {
+      // Some failed responses do not include a JSON body.
+    }
+    const data = payload?.data || payload;
+    const emailError = data?.errors?.email?.[0] || payload?.errors?.email?.[0];
+    const backendMessage = data?.message || payload?.message || payload?.error;
+    const message = emailError || (response.status === 422
+      ? backendMessage || 'This email is already registered.'
+      : backendMessage || `Request failed (${response.status}).`);
+    const requestError = new Error(message);
+    requestError.status = response.status;
+    throw requestError;
   }
 
   if (response.status === 204) return null;
