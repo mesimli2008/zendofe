@@ -504,9 +504,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     setIsCreatingPerson(true);
 
     try {
-      const savedPerson = normalizeUser(await createUser(person, user.token));
+      await createUser(person, user.token);
       userMutationVersion.current += 1;
-      setCustomPeople((currentPeople) => [...currentPeople, savedPerson]);
       closeNewPersonModal();
       newPersonNoticeTimers.current.forEach((timeoutId) => window.clearTimeout(timeoutId));      const previousNotice = document.querySelector('.new-person-success-notice');
       if (previousNotice) {
@@ -514,7 +513,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
         previousNotice.style.transition = '';
         previousNotice.style.opacity = '';
       }
-      setNewPersonNotice('İşçiyə parol təyin etmə linki Gmail-ə göndərildi');
+      setNewPersonNotice('Invitation sent! The user will appear in the team list once they set their password.');
       newPersonNoticeTimers.current = [window.setTimeout(() => setNewPersonNotice(''), 4000)];
     } catch (personError) {
       setNewPersonError(personError.message || 'Üzvü əlavə etmək mümkün olmadı.');
