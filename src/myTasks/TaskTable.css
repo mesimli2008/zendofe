@@ -149,6 +149,8 @@
 .task-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   min-height: 25px;
   padding: 4px 10px;
   border-radius: 999px;
@@ -159,8 +161,8 @@
 
 .priority-high,
 .priority-urgent {
-  background: #fff0ef;
-  color: #d34b42;
+  background: #fee2e2;
+  color: #b91c1c;
 }
 
 .priority-medium {
