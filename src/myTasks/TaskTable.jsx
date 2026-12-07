@@ -270,7 +270,7 @@ function TaskTable({
                   <td style={tableCellStyle}>
                     <span
                       className={`task-badge priority-${priorities.includes(priority) ? priority.toLowerCase() : 'medium'}`}
-                      style={{ maxWidth: '100%', padding: '4px 5px', whiteSpace: 'normal', overflowWrap: 'anywhere' }}
+                      style={{ maxWidth: '100%', minWidth: '85px', padding: '4px 12px', fontSize: '13px', fontWeight: 600, textAlign: 'center', whiteSpace: 'normal', overflowWrap: 'anywhere' }}
                     >
                       {priority}
                     </span>
@@ -278,7 +278,7 @@ function TaskTable({
                   <td style={tableCellStyle}>
                     <button
                       className={`task-badge task-status task-status-button status-${status}`}
-                      style={{ maxWidth: '100%', padding: '4px 5px', whiteSpace: 'normal', justifyContent: 'center' }}
+                      style={{ maxWidth: '100%', minWidth: '85px', padding: '4px 12px', fontSize: '13px', fontWeight: 600, textAlign: 'center', whiteSpace: 'normal', justifyContent: 'center' }}
                       type="button"
                       aria-label={`Mark ${task.title} as ${
                         nextStatus === 'todo' ? 'To Do' : nextStatus === 'done' ? 'done' : 'in progress'
