@@ -90,12 +90,11 @@ function TaskTable({
   paginationResetKey,
 }) {
   const isTeamLead = isTeamLeadUser(currentUser); // Allows Team Leads to change any status and see delete actions.
-  const tableStyle = { width: '100%', tableLayout: 'fixed' };
+  const tableStyle = { width: '100%', tableLayout: 'auto' };
   const tableCellStyle = {
     minWidth: 0,
-    padding: '8px 5px',
-    whiteSpace: 'normal',
-    overflowWrap: 'anywhere',
+    padding: '12px 16px',
+    whiteSpace: 'nowrap',
   };
   const [currentPage, setCurrentPage] = useState(1);
   const rows = tasks.map((task, index) => {
@@ -140,16 +139,12 @@ function TaskTable({
         }
 
         @media (min-width: 1024px) {
-          .mytasks-task-table-card .task-table-scroll {
-            overflow-x: visible;
-          }
-
           .mytasks-task-table-card .task-table {
             min-width: 100%;
           }
         }
       `}</style>
-      <div className="task-table-scroll">
+      <div className="task-table-scroll w-full overflow-x-auto">
         <table className="task-table" style={tableStyle}>
           <colgroup>
             {isTeamLead ? (
@@ -270,7 +265,7 @@ function TaskTable({
                   <td style={tableCellStyle}>
                     <span
                       className={`task-badge priority-${priorities.includes(priority) ? priority.toLowerCase() : 'medium'}`}
-                      style={{ maxWidth: '100%', minWidth: '85px', padding: '4px 12px', fontSize: '13px', fontWeight: 600, textAlign: 'center', whiteSpace: 'normal', overflowWrap: 'anywhere' }}
+                      style={{ maxWidth: '100%', minWidth: '85px', padding: '4px 12px', fontSize: '13px', fontWeight: 600, textAlign: 'center', whiteSpace: 'nowrap' }}
                     >
                       {priority}
                     </span>
@@ -278,7 +273,7 @@ function TaskTable({
                   <td style={tableCellStyle}>
                     <button
                       className={`task-badge task-status task-status-button status-${status}`}
-                      style={{ maxWidth: '100%', minWidth: '85px', padding: '4px 12px', fontSize: '13px', fontWeight: 600, textAlign: 'center', whiteSpace: 'normal', justifyContent: 'center' }}
+                      style={{ maxWidth: '100%', minWidth: '85px', padding: '4px 12px', fontSize: '13px', fontWeight: 600, textAlign: 'center', whiteSpace: 'nowrap', justifyContent: 'center' }}
                       type="button"
                       aria-label={`Mark ${task.title} as ${
                         nextStatus === 'todo' ? 'To Do' : nextStatus === 'done' ? 'done' : 'in progress'
