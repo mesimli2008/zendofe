@@ -3,7 +3,6 @@ import MyTasks from '../myTasks/myTask';
 import Projects from '../project/projects';
 import Team from '../team/team';
 import TeamOverview from '../team/TeamOverview';
-import PeoplePicker from '../myTasks/PeoplePicker';
 import ProfileAvatar from './ProfileAvatar';
 import Header from '../components/Header'; // Shares the page header shell and common profile controls.
 import Sidebar from '../sidebar/sidebar';
@@ -255,11 +254,10 @@ export default function DashboardDesign({
       setNewProjectFieldErrors({ name: false, deadline: false }); // Removes previous project validation.
     }
   }, [isNewProjectModalOpen]); // Runs only when the project modal visibility changes.
-  function openNewTaskModal({ status = 'todo', projectId = '', person = '' } = {}) { // Opens the shared task modal with optional board context.
-    setIsNewTaskPersonLocked(false); // Keeps the assignee dropdown editable for every role.
+  function openNewTaskModal({ status = 'todo', projectId = '' } = {}) { // Opens the shared task modal with optional board context.
     setNewTaskTitle(''); // Clears the previous task title.
     setNewTaskProjectId(projectId == null ? '' : String(projectId)); // Preselects a board project or awaits a selection.
-    setNewTaskPeople(person || profileName); // Starts with the provided person or current profile.
+    setNewTaskPeople(''); // Starts with no assignee so the user must choose one.
     setNewTaskPriority('Medium'); // Restores the existing default priority.
     setNewTaskStatus(status); // Uses the selected board column or the default status.
     setNewTaskDate(''); // Clears the previous due date.
@@ -307,7 +305,6 @@ export default function DashboardDesign({
     setNewPersonError(''); // Clears any previous submission error before retrying.
     handleCreatePerson(event); // Submits the complete form through the existing handler.
   }
-  const [isNewTaskPersonLocked, setIsNewTaskPersonLocked] = useState(false);
   const [newTaskPeopleOptions, setNewTaskPeopleOptions] = useState(availablePeople || []);
   useEffect(() => {
     setNewTaskPeopleOptions(availablePeople || []);
@@ -323,22 +320,6 @@ export default function DashboardDesign({
       .catch(() => {});
     return () => controller.abort();
   }, [isNewTaskModalOpen, teamMembers]);
-  const peoplePicker = (
-    <PeoplePicker
-      id="new-task-people"
-      value={newTaskPeople}
-      people={newTaskPeopleOptions}
-      readOnly={isNewTaskPersonLocked}
-      onChange={(people) => {
-        setNewTaskPeople(people);
-        setNewTaskFieldErrors((errors) => ({ ...errors, assignee: false })); // Clears the assignee error on typing or selection.
-        if (newTaskError) setNewTaskError('');
-      }}
-      required // Requires an existing assignee for task creation.
-      error={newTaskFieldErrors.assignee} // Highlights an empty or invalid assignee.
-      errorMessage={REQUIRED_FIELD_MESSAGE} // Shows the assignee's required-field warning.
-    />
-  );
   const parsedNewTaskDate = parseDayFirstDate(newTaskDate);
   const isNewTaskDateInvalid = Boolean(newTaskDate) && !parsedNewTaskDate;
   const isNewTaskDateBeforeToday = isDateBeforeToday(parsedNewTaskDate);
@@ -1152,7 +1133,32 @@ export default function DashboardDesign({
                     font-weight: 600;
                   }
                 `}</style>
-                {peoplePicker}
+                <label htmlFor="new-task-people">People</label>
+                <select
+                  id="new-task-people"
+                  required
+                  value={newTaskPeople}
+                  onChange={(event) => {
+                    setNewTaskPeople(event.target.value);
+                    setNewTaskFieldErrors((errors) => ({ ...errors, assignee: false }));
+                    if (newTaskError) setNewTaskError('');
+                  }}
+                  aria-invalid={newTaskFieldErrors.assignee}
+                  aria-describedby={newTaskFieldErrors.assignee ? 'new-task-people-error' : undefined}
+                  style={{
+                    ...(newTaskFieldErrors.assignee ? { border: '1.5px solid #ef4444' } : {}),
+                  }}
+                >
+                  <option value="">Select a person</option>
+                  {newTaskPeopleOptions.map((person) => (
+                    <option key={person} value={person}>{person}</option>
+                  ))}
+                </select>
+                {newTaskFieldErrors.assignee && (
+                  <p className="new-task-modal-error" id="new-task-people-error" role="alert">
+                    {REQUIRED_FIELD_MESSAGE}
+                  </p>
+                )}
               </div>
               <label htmlFor="new-task-priority">Priority</label>
               <select
