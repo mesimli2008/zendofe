@@ -265,3 +265,19 @@
     padding: 13px 14px;
   }
 }
+
+@media (max-width: 767px) {
+  .mytasks-task-table-card .task-table th,
+  .mytasks-task-table-card .task-table td {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  .mytasks-task-table-card .task-badge {
+    white-space: nowrap !important;
+  }
+
+  .mytasks-task-table-card .task-actions-heading {
+    white-space: nowrap;
+  }
+}

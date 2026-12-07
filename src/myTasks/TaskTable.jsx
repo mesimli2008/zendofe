@@ -186,7 +186,7 @@ function TaskTable({
               <th style={tableCellStyle}>Deadline</th>
               <th style={tableCellStyle}>Priority</th>
               <th style={tableCellStyle}>Status</th>
-              {isTeamLead && <th style={tableCellStyle}>Actions</th> /* Hides the actions column from ordinary users. */}
+              {isTeamLead && <th className="task-actions-heading" style={tableCellStyle}>Actions</th> /* Hides the actions column from ordinary users. */}
             </tr>
           </thead>
           <tbody>
