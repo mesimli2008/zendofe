@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GeneratedAvatar as SharedGeneratedAvatar } from '../dahsboard/ProfileAvatar';
 import Header from '../components/Header'; // Shares the team member heading structure.
@@ -196,7 +196,7 @@ export default function TeamDesign({
       setDeleteAssigneeDropdownRect(null);
     }
   }, [isDeleteConfirmOpen]);
-  function updateDeleteAssigneeDropdownPosition(input = deleteAssigneeInputRefs.current[openDeleteAssigneeTaskId]) {
+  const updateDeleteAssigneeDropdownPosition = useCallback((input = deleteAssigneeInputRefs.current[openDeleteAssigneeTaskId]) => {
     if (!input) return;
     const rect = input.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom;
@@ -209,7 +209,7 @@ export default function TeamDesign({
       width,
       placeAbove,
     });
-  }
+  }, [openDeleteAssigneeTaskId]);
   useEffect(() => {
     if (openDeleteAssigneeTaskId == null) return undefined;
     const updatePosition = () => updateDeleteAssigneeDropdownPosition();
@@ -220,7 +220,7 @@ export default function TeamDesign({
       window.removeEventListener('scroll', updatePosition, true);
       window.removeEventListener('resize', updatePosition);
     };
-  }, [openDeleteAssigneeTaskId]);
+  }, [openDeleteAssigneeTaskId, updateDeleteAssigneeDropdownPosition]);
 
 
   return (
