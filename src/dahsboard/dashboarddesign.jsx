@@ -257,6 +257,8 @@ export default function DashboardDesign({
   function openNewTaskModal({ status = 'todo', projectId = '' } = {}) { // Opens the shared task modal with optional board context.
     setNewTaskTitle(''); // Clears the previous task title.
     setNewTaskProjectId(projectId == null ? '' : String(projectId)); // Preselects a board project or awaits a selection.
+    setNewTaskProjectQuery(projects.find((project) => String(project.id) === String(projectId))?.name || '');
+    setIsNewTaskProjectOpen(false);
     setNewTaskPeople(''); // Starts with no assignee so the user must choose one.
     setNewTaskPriority('Medium'); // Restores the existing default priority.
     setNewTaskStatus(status); // Uses the selected board column or the default status.
@@ -306,6 +308,9 @@ export default function DashboardDesign({
     handleCreatePerson(event); // Submits the complete form through the existing handler.
   }
   const [newTaskPeopleOptions, setNewTaskPeopleOptions] = useState(availablePeople || []);
+  const [isNewTaskPeopleOpen, setIsNewTaskPeopleOpen] = useState(false);
+  const [newTaskProjectQuery, setNewTaskProjectQuery] = useState('');
+  const [isNewTaskProjectOpen, setIsNewTaskProjectOpen] = useState(false);
   useEffect(() => {
     setNewTaskPeopleOptions(availablePeople || []);
   }, [availablePeople]);
@@ -1097,26 +1102,117 @@ export default function DashboardDesign({
                 </p>
               )}
               <label htmlFor="new-task-project">Project</label>
-              <select
-                id="new-task-project"
-                required
-                value={newTaskProjectId}
-                onChange={(event) => {
-                  setNewTaskProjectId(event.target.value);
-                  setNewTaskFieldErrors((errors) => ({ ...errors, project: false }));
-                  if (newTaskError) setNewTaskError('');
-                }}
-                aria-invalid={newTaskFieldErrors.project}
-                aria-describedby={newTaskFieldErrors.project ? 'new-task-project-error' : undefined}
-                style={newTaskFieldErrors.project ? { border: '1.5px solid #ef4444' } : undefined}
-              >
-                <option value="">Select a project</option>
-                {projects.filter((project) => project.id != null).map((project) => (
-                  <option key={project.id} value={String(project.id)}>
-                    {project.name}
-                  </option>
-                ))}
-              </select>
+              <div className="new-task-project-combobox" style={{ position: 'relative', zIndex: isNewTaskProjectOpen ? 60 : 1 }}>
+                <input
+                  id="new-task-project"
+                  type="text"
+                  role="combobox"
+                  required
+                  value={newTaskProjectQuery || projects.find((project) => String(project.id) === String(newTaskProjectId))?.name || ''}
+                  placeholder="Select a project"
+                  autoComplete="off"
+                  aria-autocomplete="list"
+                  aria-expanded={isNewTaskProjectOpen}
+                  aria-controls="new-task-project-options"
+                  aria-invalid={newTaskFieldErrors.project}
+                  aria-describedby={newTaskFieldErrors.project ? 'new-task-project-error' : undefined}
+                  onFocus={() => setIsNewTaskProjectOpen(true)}
+                  onBlur={() => setIsNewTaskProjectOpen(false)}
+                  onChange={(event) => {
+                    setNewTaskProjectQuery(event.target.value);
+                    setNewTaskProjectId('');
+                    setNewTaskFieldErrors((errors) => ({ ...errors, project: false }));
+                    if (newTaskError) setNewTaskError('');
+                    setIsNewTaskProjectOpen(true);
+                  }}
+                  style={{
+                    paddingRight: '38px',
+                    ...(newTaskFieldErrors.project ? { border: '1.5px solid #ef4444' } : {}),
+                  }}
+                />
+                <button
+                  type="button"
+                  aria-label={isNewTaskProjectOpen ? 'Close project list' : 'Open project list'}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => setIsNewTaskProjectOpen((open) => !open)}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    right: 0,
+                    width: '38px',
+                    height: '42px',
+                    display: 'grid',
+                    placeItems: 'center',
+                    padding: 0,
+                    border: 0,
+                    background: 'transparent',
+                    color: '#667085',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                    <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+                {isNewTaskProjectOpen && (
+                  <ul
+                    id="new-task-project-options"
+                    role="listbox"
+                    aria-label="Projects"
+                    style={{
+                      position: 'absolute',
+                      top: 'calc(100% + 4px)',
+                      left: 0,
+                      right: 0,
+                      zIndex: 60,
+                      maxHeight: '200px',
+                      overflowY: 'auto',
+                      margin: 0,
+                      padding: '4px 0',
+                      listStyle: 'none',
+                      background: '#fff',
+                      border: '1px solid #dfe1e8',
+                      borderRadius: '8px',
+                      boxShadow: '0 8px 20px rgb(16 24 40 / 12%)',
+                    }}
+                  >
+                    {projects.filter((project) => project.id != null && String(project.name || '').toLowerCase().includes(newTaskProjectQuery.trim().toLowerCase())).map((project) => (
+                      <li key={project.id} role="option" aria-selected={String(project.id) === String(newTaskProjectId)}>
+                        <button
+                          type="button"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => {
+                            setNewTaskProjectId(String(project.id));
+                            setNewTaskProjectQuery(project.name || '');
+                            setNewTaskFieldErrors((errors) => ({ ...errors, project: false }));
+                            if (newTaskError) setNewTaskError('');
+                            setIsNewTaskProjectOpen(false);
+                          }}
+                          style={{
+                            display: 'block',
+                            width: '100%',
+                            padding: '9px 12px',
+                            border: 0,
+                            background: String(project.id) === String(newTaskProjectId) ? '#f5f3ff' : '#fff',
+                            color: '#242a36',
+                            textAlign: 'left',
+                            font: 'inherit',
+                            fontSize: '14px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {project.name}
+                        </button>
+                      </li>
+                    ))}
+                    {projects.filter((project) => project.id != null && String(project.name || '').toLowerCase().includes(newTaskProjectQuery.trim().toLowerCase())).length === 0 && (
+                      <li role="status" style={{ padding: '9px 12px', color: '#667085', fontSize: '14px' }}>
+                        No matching projects
+                      </li>
+                    )}
+                  </ul>
+                )}
+              </div>
               {newTaskFieldErrors.project && (
                 <p className="new-task-modal-error" id="new-task-project-error" role="alert">
                   Zəhmət olmasa layihə seçin
@@ -1134,26 +1230,117 @@ export default function DashboardDesign({
                   }
                 `}</style>
                 <label htmlFor="new-task-people">People</label>
-                <select
-                  id="new-task-people"
-                  required
-                  value={newTaskPeople}
-                  onChange={(event) => {
-                    setNewTaskPeople(event.target.value);
-                    setNewTaskFieldErrors((errors) => ({ ...errors, assignee: false }));
-                    if (newTaskError) setNewTaskError('');
-                  }}
-                  aria-invalid={newTaskFieldErrors.assignee}
-                  aria-describedby={newTaskFieldErrors.assignee ? 'new-task-people-error' : undefined}
-                  style={{
-                    ...(newTaskFieldErrors.assignee ? { border: '1.5px solid #ef4444' } : {}),
-                  }}
-                >
-                  <option value="">Select a person</option>
-                  {newTaskPeopleOptions.map((person) => (
-                    <option key={person} value={person}>{person}</option>
-                  ))}
-                </select>
+                <div className="new-task-people-combobox" style={{ position: 'relative' }}>
+                  <input
+                    id="new-task-people"
+                    type="text"
+                    role="combobox"
+                    required
+                    value={newTaskPeople}
+                    placeholder="Select a person"
+                    autoComplete="off"
+                    aria-autocomplete="list"
+                    aria-expanded={isNewTaskPeopleOpen}
+                    aria-controls="new-task-people-options"
+                    aria-invalid={newTaskFieldErrors.assignee}
+                    aria-describedby={newTaskFieldErrors.assignee ? 'new-task-people-error' : undefined}
+                    onFocus={() => setIsNewTaskPeopleOpen(true)}
+                    onBlur={() => setIsNewTaskPeopleOpen(false)}
+                    onChange={(event) => {
+                      setNewTaskPeople(event.target.value);
+                      setNewTaskFieldErrors((errors) => ({ ...errors, assignee: false }));
+                      if (newTaskError) setNewTaskError('');
+                      setIsNewTaskPeopleOpen(true);
+                    }}
+                    style={{
+                      paddingRight: '38px',
+                      ...(newTaskFieldErrors.assignee ? { border: '1.5px solid #ef4444' } : {}),
+                    }}
+                  />
+                  <button
+                    type="button"
+                    aria-label={isNewTaskPeopleOpen ? 'Close people list' : 'Open people list'}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => setIsNewTaskPeopleOpen((open) => !open)}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      right: 0,
+                      width: '38px',
+                      height: '42px',
+                      display: 'grid',
+                      placeItems: 'center',
+                      padding: 0,
+                      border: 0,
+                      background: 'transparent',
+                      color: '#667085',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                      <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </button>
+                  {isNewTaskPeopleOpen && (
+                    <ul
+                      id="new-task-people-options"
+                      role="listbox"
+                      aria-label="People"
+                      style={{
+                        position: 'absolute',
+                        top: 'calc(100% + 4px)',
+                        left: 0,
+                        right: 0,
+                        zIndex: 60,
+                        maxHeight: '200px',
+                        overflowY: 'auto',
+                        margin: 0,
+                        padding: '4px 0',
+                        listStyle: 'none',
+                        background: '#fff',
+                        border: '1px solid #dfe1e8',
+                        borderRadius: '8px',
+                        boxShadow: '0 8px 20px rgb(16 24 40 / 12%)',
+                      }}
+                    >
+                      {newTaskPeopleOptions
+                        .filter((person) => person.toLowerCase().includes(newTaskPeople.trim().toLowerCase()))
+                        .map((person) => (
+                          <li key={person} role="option" aria-selected={newTaskPeople === person}>
+                            <button
+                              type="button"
+                              onMouseDown={(event) => event.preventDefault()}
+                              onClick={() => {
+                                setNewTaskPeople(person);
+                                setNewTaskFieldErrors((errors) => ({ ...errors, assignee: false }));
+                                if (newTaskError) setNewTaskError('');
+                                setIsNewTaskPeopleOpen(false);
+                              }}
+                              style={{
+                                display: 'block',
+                                width: '100%',
+                                padding: '9px 12px',
+                                border: 0,
+                                background: newTaskPeople === person ? '#f5f3ff' : '#fff',
+                                color: '#242a36',
+                                textAlign: 'left',
+                                font: 'inherit',
+                                fontSize: '14px',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {person}
+                            </button>
+                          </li>
+                        ))}
+                      {newTaskPeopleOptions.filter((person) => person.toLowerCase().includes(newTaskPeople.trim().toLowerCase())).length === 0 && (
+                        <li role="status" style={{ padding: '9px 12px', color: '#667085', fontSize: '14px' }}>
+                          No matching people
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                </div>
                 {newTaskFieldErrors.assignee && (
                   <p className="new-task-modal-error" id="new-task-people-error" role="alert">
                     {REQUIRED_FIELD_MESSAGE}
