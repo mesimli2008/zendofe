@@ -75,13 +75,19 @@ export default function TeamOverview({
   const isTeamLead = isTeamLeadUser(currentUser);
   const isPersonalView = Boolean(currentUser) && !isTeamLead;
   const ownMember = useMemo(
-    () => (isPersonalView ? getOwnMember(currentUser, members) : null),
-    [currentUser, isPersonalView, members]
+    () => (currentUser ? getOwnMember(currentUser, members) : null),
+    [currentUser, members]
   );
-  const sourceMembers = useMemo(
-    () => (isPersonalView ? (ownMember ? [ownMember] : []) : members),
-    [isPersonalView, members, ownMember]
-  );
+  const sourceMembers = useMemo(() => {
+    if (isPersonalView) return ownMember ? [ownMember] : [];
+    if (!isTeamLead || !ownMember) return members;
+
+    const otherMembers = members.filter((member) => (
+      !(ownMember.id != null && member.id != null && String(member.id) === String(ownMember.id))
+      && normalizeName(getMemberName(member)) !== normalizeName(getMemberName(ownMember))
+    ));
+    return [ownMember, ...otherMembers];
+  }, [isPersonalView, isTeamLead, members, ownMember]);
   const visibleTasks = isPersonalView
     ? tasks.filter((task) => isTaskOwner(task, currentUser))
     : tasks;
@@ -102,7 +108,21 @@ export default function TeamOverview({
   const matchingPositions = positions.filter(({ position }) => (
     position.toLowerCase().includes(normalizedPositionSearch)
   ));
-  const filteredMembers = isPersonalView ? sourceMembers : (serverMembers ?? sourceMembers); // Prevents stale server results from exposing teammates after a role change.
+  const filteredMembers = useMemo(() => {
+    if (isPersonalView) return sourceMembers;
+    const results = serverMembers ?? sourceMembers;
+    if (!isTeamLead || !ownMember) return results;
+
+    const matchesSearch = !searchTerm || normalizeName(getMemberName(ownMember)).includes(normalizeName(searchTerm));
+    const matchesPosition = !selectedPosition || ownMember.position === selectedPosition;
+    if (!matchesSearch || !matchesPosition) return results;
+
+    const otherMembers = results.filter((member) => (
+      !(ownMember.id != null && member.id != null && String(member.id) === String(ownMember.id))
+      && normalizeName(getMemberName(member)) !== normalizeName(getMemberName(ownMember))
+    ));
+    return [ownMember, ...otherMembers];
+  }, [isPersonalView, isTeamLead, ownMember, searchTerm, selectedPosition, serverMembers, sourceMembers]);
   const totalPages = Math.ceil(filteredMembers.length / ITEMS_PER_PAGE);
   const activePage = Math.min(currentPage, Math.max(totalPages, 1));
   const visibleMembers = filteredMembers.slice((activePage - 1) * ITEMS_PER_PAGE, activePage * ITEMS_PER_PAGE);

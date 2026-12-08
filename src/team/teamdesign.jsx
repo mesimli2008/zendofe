@@ -101,6 +101,7 @@ export default function TeamDesign({
   isTeamLead, // Grants Team Leads full member-task access.
   canEditMemberTask, // Reuses the task ownership check for card actions.
   position,
+  role,
   tasks = [],
   visibleTasks = tasks,
   profileImage,
@@ -171,7 +172,10 @@ export default function TeamDesign({
     ? String(memberId) === String(currentUser.id)
     : person?.trim().toLowerCase() === String(currentUser.name || '').trim().toLowerCase()
       || (email && currentUser.email && email.trim().toLowerCase() === String(currentUser.email).trim().toLowerCase())));
-  const canDeleteMember = Boolean(currentUser && isCurrentUserTeamLead && !isOwnMember);
+  const isSelectedMemberTeamLead = [position, role]
+    .some((value) => String(value || '').trim().toLowerCase().replace(/[\s-]+/g, '_') === 'team_lead'
+      || String(value || '').trim().toLowerCase() === 'team lead');
+  const canDeleteMember = Boolean(currentUser && isCurrentUserTeamLead && !isOwnMember && !isSelectedMemberTeamLead);
   const canEditTask = Boolean(editingTask && canEditMemberTask(editingTask)); // Applies the shared id-or-name ownership check to modal access.
   const selectedDeleteTaskIdSet = new Set(selectedDeleteTaskIds);
 

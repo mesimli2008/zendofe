@@ -637,6 +637,7 @@ export default function Team({
       isTeamLead={isTeamLead} // Passes the Team Lead permission to the task UI.
       canEditMemberTask={canEditMemberTask} // Shares task ownership checks with each task card.
       position={member?.position || ''}
+      role={member?.role || member?.user_role || ''}
       email={member?.email || currentUser?.email || ''}
       tasks={tasks}
       canManageMember={canManageMember}
