@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { GeneratedAvatar as SharedGeneratedAvatar } from '../dahsboard/ProfileAvatar';
 import Header from '../components/Header'; // Shares the team member heading structure.
 import { formatBakuDateTimeSlash } from '../dateUtils';
@@ -178,6 +179,49 @@ export default function TeamDesign({
   const canDeleteMember = Boolean(currentUser && isCurrentUserTeamLead && !isOwnMember && !isSelectedMemberTeamLead);
   const canEditTask = Boolean(editingTask && canEditMemberTask(editingTask)); // Applies the shared id-or-name ownership check to modal access.
   const selectedDeleteTaskIdSet = new Set(selectedDeleteTaskIds);
+  const [deleteAssigneeQueries, setDeleteAssigneeQueries] = useState({});
+  const [deleteAssigneeSelections, setDeleteAssigneeSelections] = useState({});
+  const [isDeleteConfirmHovered, setIsDeleteConfirmHovered] = useState(false);
+  const [openDeleteAssigneeTaskId, setOpenDeleteAssigneeTaskId] = useState(null);
+  const deleteAssigneeInputRefs = useRef({});
+  const [deleteAssigneeDropdownRect, setDeleteAssigneeDropdownRect] = useState(null);
+  const hasManualDeleteAssignments = deleteTasks.every((task) => Boolean(deleteAssigneeSelections[task.id]));
+  const canSubmitMemberDelete = canConfirmMemberDelete && (deleteTasks.length === 0 || hasManualDeleteAssignments);
+  useEffect(() => {
+    if (!isDeleteConfirmOpen) {
+      setDeleteAssigneeQueries({});
+      setDeleteAssigneeSelections({});
+      setIsDeleteConfirmHovered(false);
+      setOpenDeleteAssigneeTaskId(null);
+      setDeleteAssigneeDropdownRect(null);
+    }
+  }, [isDeleteConfirmOpen]);
+  function updateDeleteAssigneeDropdownPosition(input = deleteAssigneeInputRefs.current[openDeleteAssigneeTaskId]) {
+    if (!input) return;
+    const rect = input.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const placeAbove = spaceBelow < 192 && spaceAbove > spaceBelow;
+    const width = Math.min(rect.width, window.innerWidth - 16);
+    setDeleteAssigneeDropdownRect({
+      top: placeAbove ? rect.top - 3 : rect.bottom + 3,
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+      width,
+      placeAbove,
+    });
+  }
+  useEffect(() => {
+    if (openDeleteAssigneeTaskId == null) return undefined;
+    const updatePosition = () => updateDeleteAssigneeDropdownPosition();
+    updatePosition();
+    window.addEventListener('scroll', updatePosition, true);
+    window.addEventListener('resize', updatePosition);
+    return () => {
+      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('resize', updatePosition);
+    };
+  }, [openDeleteAssigneeTaskId]);
+
 
   return (
     <section className="team-page" aria-labelledby="team-page-title">
@@ -768,9 +812,6 @@ export default function TeamDesign({
             </h2>
             {deleteTasks.length > 0 ? (
               <>
-                <p className="team-member-delete-description">
-                  Tapşırıqları aktiv işçilərə yenidən təyin edin.
-                </p>
                 <div className={`team-member-delete-toolbar${allDeleteTasksSelected ? ' has-selection' : ''}`}>
                   <label className="team-member-delete-select-all">
                     <input
@@ -788,18 +829,153 @@ export default function TeamDesign({
                   </label>
                   {allDeleteTasksSelected && (
                     <>
-                      <select
-                        aria-label="İşçi seçin"
-                        value={deleteAssignmentUserId}
-                        onChange={(event) => onDeleteAssignmentUserChange(event.target.value)}
-                      >
-                        {deleteAssignees.length === 0 && <option value="">Aktiv işçi yoxdur</option>}
-                        {deleteAssignees.map((assignee) => (
-                          <option key={assignee.id} value={assignee.id}>
-                            {assignee.name}{assignee.position ? ` — ${assignee.position}` : ''}
-                          </option>
-                        ))}
-                      </select>
+                      <div style={{ position: 'relative', minWidth: 0, zIndex: openDeleteAssigneeTaskId === 'bulk' ? 2 : 0 }}>
+                        <input
+                          type="text"
+                          role="combobox"
+                          spellCheck={false}
+                          placeholder={"\u0130\u015f\u00e7i se\u00e7in..."}
+                          aria-label="Select people"
+                          aria-autocomplete="list"
+                          aria-expanded={openDeleteAssigneeTaskId === 'bulk'}
+                          aria-controls="delete-task-assignee-options-bulk"
+                          autoComplete="off"
+                          ref={(element) => { deleteAssigneeInputRefs.current.bulk = element; }}
+                          value={Object.prototype.hasOwnProperty.call(deleteAssigneeQueries, 'bulk')
+                            ? deleteAssigneeQueries.bulk
+                            : deleteAssigneeSelections.bulk || ''}
+                          onFocus={(event) => {
+                            event.currentTarget.select();
+                            setOpenDeleteAssigneeTaskId('bulk');
+                            updateDeleteAssigneeDropdownPosition(event.currentTarget);
+                          }}
+                          onBlur={(event) => {
+                            if (event.relatedTarget?.closest('.team-delete-assignee-dropdown')) return;
+                            setOpenDeleteAssigneeTaskId(null);
+                          }}
+                          onChange={(event) => {
+                            setDeleteAssigneeQueries((queries) => ({ ...queries, bulk: event.target.value }));
+                            onDeleteAssignmentUserChange('');
+                            setOpenDeleteAssigneeTaskId('bulk');
+                          }}
+                          style={{
+                            boxSizing: 'border-box',
+                            width: '100%',
+                            minWidth: 0,
+                            minHeight: '38px',
+                            padding: '0 32px 0 11px',
+                            border: '1px solid #dfe1e8',
+                            borderRadius: '8px',
+                            background: '#fff',
+                            color: '#394150',
+                            font: 'inherit',
+                            fontSize: '13px',
+                          }}
+                        />
+                        <button
+                          type="button"
+                          aria-label="Open active employees"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => {
+                            if (openDeleteAssigneeTaskId === 'bulk') {
+                              setOpenDeleteAssigneeTaskId(null);
+                            } else {
+                              setOpenDeleteAssigneeTaskId('bulk');
+                              updateDeleteAssigneeDropdownPosition(deleteAssigneeInputRefs.current.bulk);
+                            }
+                          }}
+                          style={{
+                            position: 'absolute',
+                            top: 0,
+                            right: 0,
+                            width: '30px',
+                            height: '38px',
+                            display: 'grid',
+                            placeItems: 'center',
+                            padding: 0,
+                            border: 0,
+                            background: 'transparent',
+                            color: '#667085',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                            <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </button>
+                        {openDeleteAssigneeTaskId === 'bulk' && deleteAssigneeDropdownRect && createPortal(
+                          <ul
+                            className="team-delete-assignee-dropdown"
+                            id="delete-task-assignee-options-bulk"
+                            role="listbox"
+                            aria-label="Active employees"
+                            style={{
+                              position: 'fixed',
+                              top: deleteAssigneeDropdownRect.top,
+                              left: deleteAssigneeDropdownRect.left,
+                              width: deleteAssigneeDropdownRect.width,
+                              maxHeight: '192px',
+                              overflowY: 'auto',
+                              transform: deleteAssigneeDropdownRect.placeAbove ? 'translateY(-100%)' : undefined,
+                              zIndex: 10000,
+                              boxSizing: 'border-box',
+                              margin: 0,
+                              padding: '4px 0',
+                              listStyle: 'none',
+                              background: '#fff',
+                              border: '1px solid #dfe1e8',
+                              borderRadius: '7px',
+                              boxShadow: '0 6px 16px rgb(16 24 40 / 12%)',
+                            }}
+                          >
+                            {deleteAssignees
+                              .filter((assignee) => assignee.name.toLowerCase().includes((deleteAssigneeQueries.bulk || '').trim().toLowerCase()))
+                              .map((assignee) => (
+                                <li key={assignee.id} role="option" aria-selected={String(assignee.id) === String(deleteAssignmentUserId)}>
+                                  <button
+                                    type="button"
+                                    onMouseDown={(event) => event.preventDefault()}
+                                    onClick={() => {
+                                      onDeleteAssignmentUserChange(String(assignee.id));
+                                      deleteTasks.forEach((task) => onDeleteTaskAssigneeChange(task.id, String(assignee.id)));
+                                      setDeleteAssigneeSelections((selections) => ({
+                                        ...selections,
+                                        ...Object.fromEntries(deleteTasks.map((task) => [task.id, assignee.name])),
+                                      }));
+                                      setDeleteAssigneeSelections((selections) => ({ ...selections, bulk: assignee.name }));
+                                      setDeleteAssigneeQueries((queries) => {
+                                        const nextQueries = { ...queries };
+                                        delete nextQueries.bulk;
+                                        return nextQueries;
+                                      });
+                                      setOpenDeleteAssigneeTaskId(null);
+                                    }}
+                                    style={{
+                                      display: 'block',
+                                      width: '100%',
+                                      padding: '8px 12px',
+                                      border: 0,
+                                      background: String(assignee.id) === String(deleteAssignmentUserId) ? '#f5f3ff' : '#fff',
+                                      color: '#394150',
+                                      textAlign: 'left',
+                                      font: 'inherit',
+                                      fontSize: '14px',
+                                      cursor: 'pointer',
+                                    }}
+                                  >
+                                    {assignee.name}
+                                  </button>
+                                </li>
+                              ))}
+                            {deleteAssignees.filter((assignee) => assignee.name.toLowerCase().includes((deleteAssigneeQueries.bulk || '').trim().toLowerCase())).length === 0 && (
+                              <li role="status" style={{ padding: '8px 12px', color: '#687386', fontSize: '14px' }}>
+                                {"Aktiv i\u015f\u00e7i tap\u0131lmad\u0131"}
+                              </li>
+                            )}
+                          </ul>,
+                          document.body
+                        )}
+                      </div>
                       <button
                         type="button"
                         className="team-delete-assign-button"
@@ -822,25 +998,143 @@ export default function TeamDesign({
                         <label className="team-member-delete-task-choice">
                           <input
                             type="checkbox"
-                            aria-label={`Tapşırığı seç: ${task.title}`}
+                            aria-label={`Tap\u015f\u0131r\u0131\u011f\u0131 se\u00e7: ${task.title}`}
                             checked={selectedDeleteTaskIdSet.has(task.id)}
                             onChange={() => onToggleDeleteTask(task.id)}
                           />
                           <span className="team-member-delete-task-title">{task.title}</span>
                         </label>
-                        <select
-                          className="team-member-delete-task-assignee"
-                          aria-label={`Tapşırığı kimə təyin et: ${task.title}`}
-                          value={task.reassignToId}
-                          onChange={(event) => onDeleteTaskAssigneeChange(task.id, event.target.value)}
-                        >
-                          {deleteAssignees.length === 0 && <option value="">Aktiv işçi yoxdur</option>}
-                          {deleteAssignees.map((assignee) => (
-                            <option key={assignee.id} value={assignee.id}>
-                              {assignee.name}
-                            </option>
-                          ))}
-                        </select>
+                        <div style={{ position: 'relative', minWidth: 0 }}>
+                          <input
+                            className="team-member-delete-task-assignee"
+                            type="text"
+                            role="combobox"
+                            spellCheck={false}
+                            placeholder={"\u0130\u015f\u00e7i se\u00e7in..."}
+                            aria-label={`Tap\u015f\u0131r\u0131\u011f\u0131 kim\u0259 t\u0259yin et: ${task.title}`}
+                            aria-autocomplete="list"
+                            aria-expanded={openDeleteAssigneeTaskId === task.id}
+                            aria-controls={`delete-task-assignee-options-${task.id}`}
+                            autoComplete="off"
+                            ref={(element) => { deleteAssigneeInputRefs.current[task.id] = element; }}
+                            value={Object.prototype.hasOwnProperty.call(deleteAssigneeQueries, task.id)
+                              ? deleteAssigneeQueries[task.id]
+                              : deleteAssigneeSelections[task.id] || ''}
+                            onFocus={(event) => {
+                              event.currentTarget.select();
+                              setOpenDeleteAssigneeTaskId(task.id);
+                              updateDeleteAssigneeDropdownPosition(event.currentTarget);
+                            }}
+                            onBlur={(event) => {
+                              if (event.relatedTarget?.closest('.team-delete-assignee-dropdown')) return;
+                              setOpenDeleteAssigneeTaskId(null);
+                            }}
+                            onChange={(event) => {
+                              setDeleteAssigneeQueries((queries) => ({ ...queries, [task.id]: event.target.value }));
+                              onDeleteTaskAssigneeChange(task.id, '');
+                              setOpenDeleteAssigneeTaskId(task.id);
+                            }}
+                            style={{ boxSizing: 'border-box', height: '34px', paddingRight: '30px' }}
+                          />
+                          <button
+                            type="button"
+                            aria-label="Open active employees"
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => {
+                              if (openDeleteAssigneeTaskId === task.id) {
+                                setOpenDeleteAssigneeTaskId(null);
+                              } else {
+                                setOpenDeleteAssigneeTaskId(task.id);
+                                updateDeleteAssigneeDropdownPosition(deleteAssigneeInputRefs.current[task.id]);
+                              }
+                            }}
+                            style={{
+                              position: 'absolute',
+                              top: 0,
+                              right: 0,
+                              width: '28px',
+                              height: '34px',
+                              display: 'grid',
+                              placeItems: 'center',
+                              padding: 0,
+                              border: 0,
+                              background: 'transparent',
+                              color: '#667085',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                              <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                          </button>
+                          {openDeleteAssigneeTaskId === task.id && deleteAssigneeDropdownRect && createPortal(
+                            <ul
+                              className="team-delete-assignee-dropdown"
+                              id={`delete-task-assignee-options-${task.id}`}
+                              role="listbox"
+                              aria-label="Active employees"
+                              style={{
+                                position: 'fixed',
+                                top: deleteAssigneeDropdownRect.top,
+                                left: deleteAssigneeDropdownRect.left,
+                                width: deleteAssigneeDropdownRect.width,
+                                maxHeight: '192px',
+                                overflowY: 'auto',
+                                transform: deleteAssigneeDropdownRect.placeAbove ? 'translateY(-100%)' : undefined,
+                                zIndex: 10000,
+                                boxSizing: 'border-box',
+                                margin: 0,
+                                padding: '4px 0',
+                                listStyle: 'none',
+                                background: '#fff',
+                                border: '1px solid #dfe1e8',
+                                borderRadius: '7px',
+                                boxShadow: '0 6px 16px rgb(16 24 40 / 12%)',
+                              }}
+                            >
+                              {deleteAssignees
+                                .filter((assignee) => assignee.name.toLowerCase().includes((deleteAssigneeQueries[task.id] || '').trim().toLowerCase()))
+                                .map((assignee) => (
+                                  <li key={assignee.id} role="option" aria-selected={String(assignee.id) === String(task.reassignToId)}>
+                                    <button
+                                      type="button"
+                                      onMouseDown={(event) => event.preventDefault()}
+                                      onClick={() => {
+                                        onDeleteTaskAssigneeChange(task.id, String(assignee.id));
+                                        setDeleteAssigneeSelections((selections) => ({ ...selections, [task.id]: assignee.name }));
+                                        setDeleteAssigneeQueries((queries) => {
+                                          const nextQueries = { ...queries };
+                                          delete nextQueries[task.id];
+                                          return nextQueries;
+                                        });
+                                        setOpenDeleteAssigneeTaskId(null);
+                                      }}
+                                      style={{
+                                        display: 'block',
+                                        width: '100%',
+                                        padding: '8px 12px',
+                                        border: 0,
+                                        background: String(assignee.id) === String(task.reassignToId) ? '#f5f3ff' : '#fff',
+                                        color: '#394150',
+                                        textAlign: 'left',
+                                        font: 'inherit',
+                                        fontSize: '14px',
+                                        cursor: 'pointer',
+                                      }}
+                                    >
+                                      {assignee.name}
+                                    </button>
+                                  </li>
+                                ))}
+                              {deleteAssignees.filter((assignee) => assignee.name.toLowerCase().includes((deleteAssigneeQueries[task.id] || '').trim().toLowerCase())).length === 0 && (
+                                <li role="status" style={{ padding: '8px 12px', color: '#687386', fontSize: '14px' }}>
+                                  {"Aktiv i\u015f\u00e7i tap\u0131lmad\u0131"}
+                                </li>
+                              )}
+                            </ul>,
+                            document.body
+                          )}
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -869,8 +1163,19 @@ export default function TeamDesign({
               <button
                 type="button"
                 className="team-member-delete-confirm"
-                disabled={!canConfirmMemberDelete}
-                onClick={onConfirmDeleteMember}
+                disabled={!canSubmitMemberDelete}
+                onClick={() => {
+                  if (canSubmitMemberDelete) onConfirmDeleteMember();
+                }}
+                onMouseEnter={() => setIsDeleteConfirmHovered(true)}
+                onMouseLeave={() => setIsDeleteConfirmHovered(false)}
+                style={{
+                  background: !canSubmitMemberDelete ? '#fca5a5' : isDeleteConfirmHovered ? '#b91c1c' : '#dc2626',
+                  borderColor: !canSubmitMemberDelete ? '#fca5a5' : isDeleteConfirmHovered ? '#b91c1c' : '#dc2626',
+                  color: '#fff',
+                  cursor: canSubmitMemberDelete ? 'pointer' : 'not-allowed',
+                  opacity: canSubmitMemberDelete ? 1 : 0.6,
+                }}
               >
                 {isDeletingMember ? 'Silinir...' : 'Sil'}
               </button>
