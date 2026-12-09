@@ -169,14 +169,8 @@ export default function TeamDesign({
   const isCurrentUserTeamLead = Boolean(isTeamLead || isTeamLeadUser(currentUser));
   const hasComparableIds = memberId != null && String(memberId) !== ''
     && currentUser?.id != null && String(currentUser.id) !== '';
-  const isOwnMember = Boolean(currentUser && (hasComparableIds
-    ? String(memberId) === String(currentUser.id)
-    : person?.trim().toLowerCase() === String(currentUser.name || '').trim().toLowerCase()
-      || (email && currentUser.email && email.trim().toLowerCase() === String(currentUser.email).trim().toLowerCase())));
-  const isSelectedMemberTeamLead = [position, role]
-    .some((value) => String(value || '').trim().toLowerCase().replace(/[\s-]+/g, '_') === 'team_lead'
-      || String(value || '').trim().toLowerCase() === 'team lead');
-  const canDeleteMember = Boolean(currentUser && isCurrentUserTeamLead && !isOwnMember && !isSelectedMemberTeamLead);
+  const isOwnMember = Boolean(hasComparableIds && Number(memberId) === Number(currentUser.id));
+  const canDeleteMember = Boolean(currentUser && isCurrentUserTeamLead && !isOwnMember);
   const canEditTask = Boolean(editingTask && canEditMemberTask(editingTask)); // Applies the shared id-or-name ownership check to modal access.
   const selectedDeleteTaskIdSet = new Set(selectedDeleteTaskIds);
   const [deleteAssigneeQueries, setDeleteAssigneeQueries] = useState({});
